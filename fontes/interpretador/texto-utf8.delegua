@@ -1,29 +1,37 @@
 // Operações de texto por caractere sobre textos UTF-8.
 //
-// No interpretador compilado, as primitivas de texto do hospedeiro trabalham com bytes:
-// "ação".tamanho() é 6 e "ação"[1] é um byte solto. Delégua conta caracteres (4).
-// Esta classe converte posições de caractere em posições de byte. Textos só com ASCII
-// (o caso comum) usam as primitivas do hospedeiro diretamente.
+// As primitivas de texto do hospedeiro contam caracteres ("ação".tamanho() é 4), como Delégua;
+// versões do delegua-llvm até a 10.0.1 contavam bytes ("ação".tamanho() era 6 e "ação"[1], um
+// byte solto). Esta classe serve aos dois casos: se o hospedeiro conta bytes, converte posições
+// de caractere em posições de byte; se conta caracteres, as posições são as mesmas. Textos só
+// com ASCII (o caso comum) usam as primitivas do hospedeiro diretamente.
 //
 // Um byte de continuação UTF-8 está entre 0x80 e 0xBF. Como não há literal de byte, os
 // limites vêm de caracteres conhecidos: "À" é C3 80 e "¿" é C2 BF.
 classe TextoUtf8 {
     inicioContinuacao: texto
     fimContinuacao: texto
+    hospedeiroContaBytes: lógico
 
     construtor() {
         var a: texto = "À"
         var b: texto = "¿"
-        isto.inicioContinuacao = a[1]
-        isto.fimContinuacao = b[1]
+        isto.hospedeiroContaBytes = a.tamanho() > 1
+        isto.inicioContinuacao = ""
+        isto.fimContinuacao = ""
+        se isto.hospedeiroContaBytes {
+            isto.inicioContinuacao = a[1]
+            isto.fimContinuacao = b[1]
+        }
     }
 
-    // Byte (texto de um byte) maior ou igual a 0x80: parte de um caractere não ASCII.
+    // Byte maior ou igual a 0x80, ou caractere não ASCII ("~" é o último ASCII visível).
     ehByteNaoAscii(byte: texto): lógico {
-        retorna byte >= isto.inicioContinuacao
+        retorna byte > "~"
     }
 
     ehContinuacao(byte: texto): lógico {
+        se nao isto.hospedeiroContaBytes { retorna falso }
         retorna byte >= isto.inicioContinuacao e byte <= isto.fimContinuacao
     }
 
