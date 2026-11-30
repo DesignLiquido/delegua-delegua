@@ -35,13 +35,11 @@ classe Lexador {
         retorna caractere >= "0" e caractere <= "9"
     }
 
-    // `caractere` é um byte: o código é lido byte a byte, então letras acentuadas chegam
-    // como dois bytes UTF-8, ambos >= 0x80. Todo byte não ASCII é aceito como parte de
-    // identificador ("À" é C3 80, então "À"[1] é o byte 0x80).
+    // Tudo o que não é ASCII é aceito como parte de identificador. "~" é o último caractere
+    // ASCII visível, então a comparação vale se o hospedeiro lê o código por caractere ou por
+    // byte (letras acentuadas chegariam como bytes UTF-8, todos >= 0x80).
     eAlfabeto(caractere: texto): lógico {
-        var referencia: texto = "À"
-        var primeiroNaoAscii: texto = referencia[1]
-        retorna (caractere >= "a" e caractere <= "z") ou (caractere >= "A" e caractere <= "Z") ou caractere == "_" ou caractere >= primeiroNaoAscii
+        retorna (caractere >= "a" e caractere <= "z") ou (caractere >= "A" e caractere <= "Z") ou caractere == "_" ou caractere > "~"
     }
 
     eAlfabetoOuDigito(caractere: texto): lógico {
