@@ -1,6 +1,7 @@
 // Executável `deldel`: lê um arquivo Delégua e o executa com o interpretador auto-hospedado.
 //
 //     deldel programa.delegua
+//     deldel --versao
 //
 // Erros vão para a saída de erro, no formato `[CODIGO] arquivo:linha mensagem`
 // (ver docs/formato-erros.md), e o programa termina com código 1. Sem argumento, o uso é
@@ -22,9 +23,17 @@ funcao informarErro(codigo: texto, arquivo: texto, linha: número, mensagem: tex
     proc.escreverErro("[" + codigo + "] " + arquivo + ":" + texto(linhaInteira) + " " + mensagem)
 }
 
+// A mesma do pacoteca.jsonc.
+var VERSAO: texto = "0.1.0"
+
 var caminhoArquivoFonte: texto = arg.argumento(0)
+se caminhoArquivoFonte == "--versao" ou caminhoArquivoFonte == "--version" {
+    escreva("deldel " + VERSAO)
+    proc.sair(0)
+}
+
 se caminhoArquivoFonte == "" {
-    proc.escreverErro("Uso: deldel <arquivo.delegua> | deldel testar [diretorio] [--interpretador comando]")
+    proc.escreverErro("Uso: deldel <arquivo.delegua> | deldel testar [diretorio] [--interpretador comando] | deldel --versao")
     proc.sair(2)
 }
 

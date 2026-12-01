@@ -2122,7 +2122,9 @@ classe Interpretador {
             var candidato: texto = arquivos.caminhoAbsoluto(arquivos.juntarCaminhos(isto.diretorioAtual, caminho))
             se arquivos.eArquivo(candidato) { retorna candidato }
             var comExtensao: texto = candidato + ".delegua"
-            se arquivos.eArquivo(comExtensao) { retorna comExtensao }
+            // Fora do Windows, só o caminho de um arquivo que existe é normalizado (sem `./`): sem
+            // isto, o mesmo módulo importado com e sem a extensão seria carregado duas vezes.
+            se arquivos.eArquivo(comExtensao) { retorna arquivos.caminhoAbsoluto(comExtensao) }
             retorna ""
         }
         retorna isto.resolverPacote(caminho)
