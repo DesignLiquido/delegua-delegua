@@ -1,0 +1,169 @@
+name: Binários
+
+# Compila o `deldel` para todos os alvos e executa os testes de conformidade com cada executável,
+# no seu sistema. Com uma tag `vX.Y.Z`, cria também um lançamento em RASCUNHO, que só fica público
+# quando alguém o publica.
+on:
+  push:
+    branches:
+      - principal
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - principal
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LLVM_VERSION_MAJOR: 23
+  # Commit do delegua-llvm (criptografia sem OpenSSL no Windows), até o lançamento depois do 11.0.0.
+  DELEGUA_LLVM_COMMIT: 538df9d
+  ZIG_VERSION: 0.17.0
+  # SHA-256 de zig-x86_64-linux-0.17.0.tar.xz, conforme https://ziglang.org/download/index.json
+  ZIG_SHA256: 1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  compilar:
+    name: Compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+
+    env:
+      ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.cache-zig
+      CACHE_OPENSSL: ${{ github.workspace }}/.cache-openssl
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão do deldel
+        id: versao
+        run: |
+          versao="$(sed -nE 's/^ *"versao": *"([^"]+)".*/\1/p' pacoteca.jsonc | head -1)"
+          echo "versao=$versao" | tee -a "$GITHUB_OUTPUT"
+          [ -n "$versao" ]
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$versao" ]; then
+            echo "::error::a tag $GITHUB_REF_NAME não corresponde à versão $versao do pacoteca.jsonc"
+            exit 1
+          fi
+
+      - name: Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      # Usado pelo llvm-bindings na instalação.
+      - name: LLVM ${{ env.LLVM_VERSION_MAJOR }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg lsb-release software-properties-common ninja-build
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-${{ env.LLVM_VERSION_MAJOR }} main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y llvm-${{ env.LLVM_VERSION_MAJOR }}-dev
+          echo "LLVM_DIR=/usr/lib/llvm-${{ env.LLVM_VERSION_MAJOR }}/cmake" >> $GITHUB_ENV
+
+      - name: zig ${{ env.ZIG_VERSION }}
+        run: |
+          arquivo="zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+          curl -sSfL "https://ziglang.org/download/${ZIG_VERSION}/${arquivo}" -o "${RUNNER_TEMP}/${arquivo}"
+          echo "${ZIG_SHA256}  ${RUNNER_TEMP}/${arquivo}" | sha256sum -c -
+          tar -xf "${RUNNER_TEMP}/${arquivo}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/zig-x86_64-linux-${ZIG_VERSION}" >> $GITHUB_PATH
+
+      - name: OpenSSL compilado
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CACHE_OPENSSL }}
+          key: openssl-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('ferramentas/compilar-binarios.sh') }}
+
+      - name: delegua-llvm
+        run: |
+          git clone -q https://github.com/DesignLiquido/delegua-llvm.git "$RUNNER_TEMP/delegua-llvm"
+          cd "$RUNNER_TEMP/delegua-llvm"
+          git checkout -q "$DELEGUA_LLVM_COMMIT"
+          git log --oneline -1
+          yarn install --frozen-lockfile
+          yarn empacotar
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/usr/bin/env bash\nexec node "%s/dist/ilc.js" "$@"\n' "$PWD" > "$RUNNER_TEMP/bin/delegua-llvm"
+          chmod +x "$RUNNER_TEMP/bin/delegua-llvm"
+          echo "$RUNNER_TEMP/bin" >> $GITHUB_PATH
+
+      - name: Compilação
+        run: ferramentas/compilar-binarios.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binarios
+          path: binarios/
+          if-no-files-found: error
+
+  verificar:
+    name: Verificar ${{ matrix.alvo }}
+    needs: compilar
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { alvo: linux-amd64, sistema: ubuntu-22.04 }
+          - { alvo: linux-arm64, sistema: ubuntu-22.04-arm }
+          - { alvo: darwin-amd64, sistema: macos-15-intel }
+          - { alvo: darwin-arm64, sistema: macos-15 }
+          - { alvo: windows-amd64, sistema: windows-2022, extensao: .exe }
+          - { alvo: windows-arm64, sistema: windows-11-arm, extensao: .exe }
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      - name: Versão
+        run: |
+          programa="binarios/deldel-${{ matrix.alvo }}${{ matrix.extensao }}"
+          chmod +x "$programa"
+          echo "DELDEL=$programa" >> $GITHUB_ENV
+          obtida="$("$programa" --versao | tr -d '\r')"
+          echo "$obtida"
+          [ "$obtida" = "deldel ${{ needs.compilar.outputs.versao }}" ]
+
+      - name: Testes de conformidade
+        run: testes/executar.sh
+
+  rascunho:
+    name: Lançamento em rascunho
+    if: github.ref_type == 'tag'
+    needs: [compilar, verificar]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      - name: Rascunho do lançamento
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd binarios && sha256sum -c SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+            --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*

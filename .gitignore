@@ -10,6 +10,10 @@ coverage/
 *.pdb
 *.dll
 
+# ferramentas/compilar-binarios.sh
+binarios/
+.cache-openssl/
+
 .env
 .vscode/*.code-workspace
 
