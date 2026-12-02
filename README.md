@@ -33,7 +33,7 @@ delegua-llvm                                  # ou: node <delegua-llvm>/dist/ilc
 ./fontes/deldel programa.delegua              # fontes/deldel.exe no Windows
 ```
 
-O módulo `criptografia` liga o OpenSSL no Linux e no macOS (`libssl-dev` ou equivalente). No Windows, usa a CNG, que faz parte do sistema, com um delegua-llvm posterior ao 11.0.0.
+O módulo `criptografia` liga o OpenSSL no Linux e no macOS (`libssl-dev` ou equivalente). No Windows, usa a CNG, que faz parte do sistema, a partir do delegua-llvm 11.1.0.
 
 ### Executáveis de publicação
 
