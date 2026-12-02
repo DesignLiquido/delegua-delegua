@@ -19,8 +19,8 @@ permissions:
 
 env:
   LLVM_VERSION_MAJOR: 23
-  # Commit do delegua-llvm (criptografia sem OpenSSL no Windows), até o lançamento depois do 11.0.0.
-  DELEGUA_LLVM_COMMIT: 538df9d
+  # A partir da 11.1.0, o módulo criptografia não precisa do OpenSSL no Windows.
+  DELEGUA_LLVM_NPM: '^11.1.0'
   ZIG_VERSION: 0.17.0
   # SHA-256 de zig-x86_64-linux-0.17.0.tar.xz, conforme https://ziglang.org/download/index.json
   ZIG_SHA256: 1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
@@ -82,18 +82,11 @@ jobs:
           path: ${{ env.CACHE_OPENSSL }}
           key: openssl-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('ferramentas/compilar-binarios.sh') }}
 
-      - name: delegua-llvm
+      - name: delegua-llvm do npm
         run: |
-          git clone -q https://github.com/DesignLiquido/delegua-llvm.git "$RUNNER_TEMP/delegua-llvm"
-          cd "$RUNNER_TEMP/delegua-llvm"
-          git checkout -q "$DELEGUA_LLVM_COMMIT"
-          git log --oneline -1
-          yarn install --frozen-lockfile
-          yarn empacotar
-          mkdir -p "$RUNNER_TEMP/bin"
-          printf '#!/usr/bin/env bash\nexec node "%s/dist/ilc.js" "$@"\n' "$PWD" > "$RUNNER_TEMP/bin/delegua-llvm"
-          chmod +x "$RUNNER_TEMP/bin/delegua-llvm"
-          echo "$RUNNER_TEMP/bin" >> $GITHUB_PATH
+          npm install --prefix "$RUNNER_TEMP/delegua-llvm" --no-audit --no-fund "@designliquido/delegua-llvm@$DELEGUA_LLVM_NPM"
+          npm ls --prefix "$RUNNER_TEMP/delegua-llvm" @designliquido/delegua-llvm
+          echo "$RUNNER_TEMP/delegua-llvm/node_modules/.bin" >> $GITHUB_PATH
 
       - name: Compilação
         run: ferramentas/compilar-binarios.sh
