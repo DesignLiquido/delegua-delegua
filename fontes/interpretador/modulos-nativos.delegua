@@ -325,15 +325,13 @@ classe ModulosNativos {
         var alvo: texto = isto.argumentoTexto(m, nomeFuncao, args, 0)
         se nomeFuncao == "existe" { retorna isto.criarLogico(arquivos.existe(alvo)) }
         se nomeFuncao == "eArquivo" {
-            var ehArquivo: lógico = arquivos.eArquivo(alvo) != 0
-            retorna isto.criarLogico(ehArquivo)
+            retorna isto.criarLogico(arquivos.eArquivo(alvo))
         }
         se nomeFuncao == "eDiretorio" {
-            var ehDiretorio: lógico = arquivos.eDiretorio(alvo) != 0
-            retorna isto.criarLogico(ehDiretorio)
+            retorna isto.criarLogico(arquivos.eDiretorio(alvo))
         }
         se nomeFuncao == "lerTexto" {
-            se arquivos.eArquivo(alvo) == 0 { retorna isto.criarNulo() }
+            se nao arquivos.eArquivo(alvo) { retorna isto.criarNulo() }
             var conteudo: texto = arquivos.lerTexto(alvo)
             retorna isto.criarTextoOuNulo(conteudo)
         }
@@ -348,7 +346,7 @@ classe ModulosNativos {
             retorna isto.criarLogico(arquivos.renomear(alvo, isto.argumentoTexto(m, nomeFuncao, args, 1)))
         }
         se nomeFuncao == "listarDiretorio" {
-            se arquivos.eDiretorio(alvo) == 0 { retorna isto.criarNulo() }
+            se nao arquivos.eDiretorio(alvo) { retorna isto.criarNulo() }
             var itens: texto[] = arquivos.listarDiretorio(alvo)
             retorna isto.criarVetorDeTextos(itens)
         }
@@ -528,7 +526,7 @@ classe ModulosNativos {
         // não serve para arquivos com bytes nulos (imagens, por exemplo).
         se nomeFuncao == "escreverArquivo" {
             var caminhoArquivo: texto = isto.argumentoTexto(m, nomeFuncao, args, 1)
-            se arquivos.eArquivo(caminhoArquivo) == 0 { retorna isto.criarLogico(falso) }
+            se nao arquivos.eArquivo(caminhoArquivo) { retorna isto.criarLogico(falso) }
             var conteudoArquivo: texto = arquivos.lerTexto(caminhoArquivo)
             retorna isto.criarLogico(rede.escrever(isto.soqueteDe(nomeFuncao, args, 0), conteudoArquivo))
         }
