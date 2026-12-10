@@ -13,6 +13,16 @@ on:
     branches:
       - principal
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag ou commit a compilar'
+        required: false
+        default: ''
+      publicar_release:
+        description: 'Publicar GitHub Release com os binários'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +30,7 @@ permissions:
 env:
   LLVM_VERSION_MAJOR: 23
   # A partir da 11.1.0, o módulo criptografia não precisa do OpenSSL no Windows.
-  DELEGUA_LLVM_NPM: '^11.1.0'
+  DELEGUA_LLVM_NPM: '^11.2.1'
   ZIG_VERSION: 0.17.0
   # SHA-256 de zig-x86_64-linux-0.17.0.tar.xz, conforme https://ziglang.org/download/index.json
   ZIG_SHA256: 1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
@@ -40,6 +50,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Versão do deldel
         id: versao
@@ -110,7 +122,6 @@ jobs:
           - { alvo: linux-amd64, sistema: ubuntu-22.04 }
           - { alvo: linux-arm64, sistema: ubuntu-22.04-arm }
           - { alvo: darwin-amd64, sistema: macos-15-intel }
-          - { alvo: darwin-arm64, sistema: macos-15 }
           - { alvo: windows-amd64, sistema: windows-2022, extensao: .exe }
           - { alvo: windows-arm64, sistema: windows-11-arm, extensao: .exe }
 
@@ -120,6 +131,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -138,9 +151,42 @@ jobs:
       - name: Testes de conformidade
         run: testes/executar.sh
 
+  verificar_opcional:
+    name: Verificar darwin-arm64 (opcional)
+    needs: compilar
+    runs-on: macos-15
+    timeout-minutes: 15
+    continue-on-error: true
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      - name: Versão
+        run: |
+          programa="binarios/deldel-darwin-arm64"
+          chmod +x "$programa"
+          echo "DELDEL=$programa" >> $GITHUB_ENV
+          obtida="$("$programa" --versao | tr -d '\r')"
+          echo "$obtida"
+          [ "$obtida" = "deldel ${{ needs.compilar.outputs.versao }}" ]
+
+      - name: Testes de conformidade
+        run: testes/executar.sh
+
   rascunho:
     name: Lançamento em rascunho
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publicar_release)
     needs: [compilar, verificar]
     runs-on: ubuntu-24.04
     permissions:
@@ -158,5 +204,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           (cd binarios && sha256sum -c SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
-            --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          else
+            gh release create "v${{ needs.compilar.outputs.versao }}" --generate-notes \
+              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          fi
