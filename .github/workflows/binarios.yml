@@ -13,6 +13,16 @@ on:
     branches:
       - principal
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag ou commit a compilar'
+        required: false
+        default: ''
+      publicar_release:
+        description: 'Publicar GitHub Release com os binários'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +50,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Versão do deldel
         id: versao
@@ -120,6 +132,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -140,7 +154,7 @@ jobs:
 
   rascunho:
     name: Lançamento em rascunho
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publicar_release)
     needs: [compilar, verificar]
     runs-on: ubuntu-24.04
     permissions:
@@ -158,5 +172,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           (cd binarios && sha256sum -c SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
-            --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          else
+            gh release create "v${{ needs.compilar.outputs.versao }}" --generate-notes \
+              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+          fi
