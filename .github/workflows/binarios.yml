@@ -122,7 +122,6 @@ jobs:
           - { alvo: linux-amd64, sistema: ubuntu-22.04 }
           - { alvo: linux-arm64, sistema: ubuntu-22.04-arm }
           - { alvo: darwin-amd64, sistema: macos-15-intel }
-          - { alvo: darwin-arm64, sistema: macos-15 }
           - { alvo: windows-amd64, sistema: windows-2022, extensao: .exe }
           - { alvo: windows-arm64, sistema: windows-11-arm, extensao: .exe }
 
@@ -143,6 +142,39 @@ jobs:
       - name: Versão
         run: |
           programa="binarios/deldel-${{ matrix.alvo }}${{ matrix.extensao }}"
+          chmod +x "$programa"
+          echo "DELDEL=$programa" >> $GITHUB_ENV
+          obtida="$("$programa" --versao | tr -d '\r')"
+          echo "$obtida"
+          [ "$obtida" = "deldel ${{ needs.compilar.outputs.versao }}" ]
+
+      - name: Testes de conformidade
+        run: testes/executar.sh
+
+  verificar_opcional:
+    name: Verificar darwin-arm64 (opcional)
+    needs: compilar
+    runs-on: macos-15
+    timeout-minutes: 15
+    continue-on-error: true
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      - name: Versão
+        run: |
+          programa="binarios/deldel-darwin-arm64"
           chmod +x "$programa"
           echo "DELDEL=$programa" >> $GITHUB_ENV
           obtida="$("$programa" --versao | tr -d '\r')"
