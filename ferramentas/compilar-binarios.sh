@@ -88,9 +88,27 @@ for alvo in $ALVOS; do
     DELEGUA_FLAGS_C="$flags" $ILC fontes/execucao.delegua --alvo "$alvo" --compilador-c "zig cc" -o "$nome"
     [ -f "fontes/$nome$extensao" ] || { echo "$alvo: o executável não foi gerado" >&2; exit 1; }
     mv "fontes/$nome$extensao" "$saida/"
+
+    case "$alvo" in
+        windows-*)
+            ext_lib=".dll"
+            nome_lib="delegua-$alvo.dll"
+            ;;
+        darwin-*)
+            ext_lib=".dylib"
+            nome_lib="libdelegua-$alvo.dylib"
+            ;;
+        *)
+            ext_lib=".so"
+            nome_lib="libdelegua-$alvo.so"
+            ;;
+    esac
+    DELEGUA_FLAGS_C="$flags" $ILC fontes/delegua.delegua --biblioteca --alvo "$alvo" --compilador-c "zig cc" -o "$nome_lib"
+    [ -f "fontes/$nome_lib" ] || { echo "$alvo: a biblioteca dinâmica não foi gerada" >&2; exit 1; }
+    mv "fontes/$nome_lib" "$saida/"
 done
 
 cd "$saida"
-sha256sum deldel-* > SHA256SUMS
+sha256sum deldel-* *delegua-* > SHA256SUMS
 ls -l
 cat SHA256SUMS

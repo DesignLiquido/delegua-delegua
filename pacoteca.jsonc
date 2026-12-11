@@ -10,8 +10,27 @@
   // Entrada de biblioteca, sem efeitos colaterais.
   // O executável `deldel` usa fontes/execucao.delegua (ver configuracao.delprops).
   "pontoDeEntrada": "fontes/delegua.delegua",
+  "executaveis": {
+    "deldel": "fontes/execucao.delegua"
+  },
 
   "dependencias": {},
+
+  "compilacao": {
+    "bibliotecaDinamica": true,
+    "pontoEntradaBiblioteca": "fontes/delegua.delegua",
+    "executaveis": {
+      "deldel": "fontes/execucao.delegua"
+    },
+    "alvos": [
+      "linux-amd64",
+      "linux-arm64",
+      "darwin-amd64",
+      "darwin-arm64",
+      "windows-amd64",
+      "windows-arm64"
+    ]
+  },
 
   "simbolos": [
     {
