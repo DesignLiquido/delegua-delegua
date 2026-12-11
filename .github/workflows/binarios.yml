@@ -14,12 +14,20 @@ on:
       - principal
   workflow_dispatch:
     inputs:
+      pacote_nome:
+        description: 'Nome do pacote na Pacoteca'
+        required: false
+        default: 'delegua'
       ref:
         description: 'Branch, tag ou commit a compilar'
         required: false
         default: ''
+      versao:
+        description: 'Versão semântica do pacote'
+        required: false
+        default: ''
       publicar_release:
-        description: 'Publicar GitHub Release com os binários'
+        description: 'Publicar GitHub Release em rascunho com os binários'
         type: boolean
         required: false
         default: false
@@ -198,16 +206,62 @@ jobs:
           name: binarios
           path: binarios
 
-      - name: Rascunho do lançamento
+      - name: Rascunho do lançamento e registro na Pacoteca
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSAO: ${{ needs.compilar.outputs.versao }}
+          HASH_COMMIT: ${{ github.sha }}
+          PACOTECA_URL: ${{ vars.PACOTECA_URL || 'https://api.pacoteca.net' }}
+          PACOTECA_SCAN_TOKEN: ${{ secrets.PACOTECA_SCAN_TOKEN }}
         run: |
           (cd binarios && sha256sum -c SHA256SUMS)
+          TAG="v${VERSAO}"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
-              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
-          else
-            gh release create "v${{ needs.compilar.outputs.versao }}" --generate-notes \
-              --title "deldel ${{ needs.compilar.outputs.versao }}" binarios/*
+            TAG="$GITHUB_REF_NAME"
+          fi
+          gh release create "$TAG" --draft --verify-tag --generate-notes \
+            --target "$HASH_COMMIT" \
+            --title "deldel $VERSAO" binarios/* || true
+
+          if [ -n "$PACOTECA_SCAN_TOKEN" ]; then
+            python3 - <<'PY'
+          import json, os, urllib.request
+          tag = os.environ["TAG"] if "TAG" in os.environ else f"v{os.environ['VERSAO']}"
+          repo = os.environ["GH_REPO"]
+          itens = []
+          with open("binarios/SHA256SUMS", "r", encoding="utf-8") as f:
+              for linha in f:
+                  sha, nome = linha.strip().split(None, 1)
+                  tipo = "executavel" if nome.startswith("deldel-") else "biblioteca"
+                  base = nome
+                  for ext in (".exe", ".dll", ".dylib", ".so"):
+                      if base.endswith(ext):
+                          base = base[:-len(ext)]
+                  partes = base.split("-")
+                  alvo = "-".join(partes[-2:])
+                  itens.append({
+                      "alvo": alvo,
+                      "tipo": tipo,
+                      "nomeArquivo": nome,
+                      "urlDownload": f"https://github.com/{repo}/releases/download/{tag}/{nome}",
+                      "sha256": sha,
+                  })
+          corpo = json.dumps({
+              "tag": tag,
+              "hashCommit": os.environ["HASH_COMMIT"],
+              "binarios": itens,
+          }).encode("utf-8")
+          req = urllib.request.Request(
+              f"{os.environ['PACOTECA_URL']}/pacotes/delegua/binarios/resultado",
+              data=corpo,
+              headers={
+                  "Authorization": f"Bearer {os.environ['PACOTECA_SCAN_TOKEN']}",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print("Pacoteca:", resp.status, resp.read().decode("utf-8"))
+          PY
           fi
