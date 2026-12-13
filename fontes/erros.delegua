@@ -1,0 +1,55 @@
+// Formato dos erros que o `deldel` informa: `[CODIGO] arquivo:linha:coluna mensagem`, seguido
+// da linha do código e de um marcador sob a coluna. Funções puras: quem chama lê o código-fonte
+// e decide para onde o texto vai.
+
+// Texto da linha `linha` (a partir de 1) de `conteudo`, sem a quebra de linha; "" se não houver.
+funcao linhaDoTexto(conteudo: texto, linha: inteiro): texto {
+    se conteudo == nulo ou linha < 1 { retorna "" }
+    var linhas: texto[] = conteudo.dividir("\n")
+    se linha > linhas.tamanho() { retorna "" }
+    var textoLinha: texto = linhas[linha - 1]
+    se textoLinha.terminaCom("\r") { textoLinha = textoLinha.subtexto(0, textoLinha.tamanho() - 1) }
+    retorna textoLinha
+}
+
+// Coluna (a partir de 1) do primeiro caractere que não é espaço nem tabulação; 0 se a linha
+// estiver em branco.
+funcao primeiraColuna(textoLinha: texto): inteiro {
+    var i: inteiro = 0
+    enquanto i < textoLinha.tamanho() {
+        var caractere: texto = textoLinha[i]
+        se caractere != " " e caractere != "\t" { retorna i + 1 }
+        i = i + 1
+    }
+    retorna 0
+}
+
+// `textoLinha` é a linha `linha` do arquivo. `coluna` 0 (desconhecida) localiza o erro no início
+// da declaração, que é o que o interpretador acompanha. Sem linha de código ou coluna, o texto
+// tem só o cabeçalho.
+funcao formatarErro(codigo: texto, arquivo: texto, linha: número, coluna: número, mensagem: texto, textoLinha: texto): texto {
+    var linhaInteira: inteiro = inteiro(linha)
+    var colunaInteira: inteiro = inteiro(coluna)
+    se colunaInteira <= 0 { colunaInteira = primeiraColuna(textoLinha) }
+    se colunaInteira > textoLinha.tamanho() + 1 { colunaInteira = 0 }
+    var local: texto = arquivo + ":" + texto(linhaInteira)
+    se colunaInteira > 0 { local = local + ":" + texto(colunaInteira) }
+    var cabecalho: texto = "[" + codigo + "] " + local + " " + mensagem
+    se textoLinha == "" ou colunaInteira <= 0 { retorna cabecalho }
+    // Tabulações são mantidas no marcador, para que ele fique sob a coluna.
+    var marcador: texto = ""
+    var i: inteiro = 0
+    enquanto i < colunaInteira - 1 {
+        se textoLinha[i] == "\t" { marcador = marcador + "\t" } senao { marcador = marcador + " " }
+        i = i + 1
+    }
+    retorna cabecalho + "\n  " + textoLinha + "\n  " + marcador + "^"
+}
+
+// Mensagem de erro sintático com o lexema onde o erro aconteceu, quando ela ainda não o cita.
+funcao mensagemSintatica(mensagem: texto, lexema: texto): texto {
+    se lexema != "" e nao mensagem.inclui("'" + lexema + "'") {
+        retorna mensagem + " (em '" + lexema + "')"
+    }
+    retorna mensagem
+}

@@ -1,17 +1,16 @@
 name: Binários
 
-# Compila o `deldel` para todos os alvos e executa os testes de conformidade com cada executável,
-# no seu sistema. Com uma tag `vX.Y.Z`, cria também um lançamento em RASCUNHO, que só fica público
-# quando alguém o publica.
+# Compila o `deldel` para todos os alvos e executa os testes (testes.yml) com cada executável,
+# no seu sistema, em todo pull request. Com uma tag `vX.Y.Z`, cria também um lançamento em
+# RASCUNHO, que só fica público quando alguém o publica.
 on:
   push:
     branches:
       - principal
     tags:
       - 'v*'
+  # Todo pull request: compila e testa (testes.yml).
   pull_request:
-    branches:
-      - principal
   workflow_dispatch:
     inputs:
       pacote_nome:
@@ -117,12 +116,10 @@ jobs:
           path: binarios/
           if-no-files-found: error
 
+  # Testes com cada executável, no seu sistema (ver testes.yml).
   verificar:
     name: Verificar ${{ matrix.alvo }}
     needs: compilar
-    runs-on: ${{ matrix.sistema }}
-    timeout-minutes: 15
-
     strategy:
       fail-fast: false
       matrix:
@@ -130,67 +127,26 @@ jobs:
           - { alvo: linux-amd64, sistema: ubuntu-22.04 }
           - { alvo: linux-arm64, sistema: ubuntu-22.04-arm }
           - { alvo: darwin-amd64, sistema: macos-15-intel }
-          - { alvo: windows-amd64, sistema: windows-2022, extensao: .exe }
-          - { alvo: windows-arm64, sistema: windows-11-arm, extensao: .exe }
-
-    defaults:
-      run:
-        shell: bash
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.ref }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: binarios
-          path: binarios
-
-      - name: Versão
-        run: |
-          programa="binarios/deldel-${{ matrix.alvo }}${{ matrix.extensao }}"
-          chmod +x "$programa"
-          echo "DELDEL=$programa" >> $GITHUB_ENV
-          obtida="$("$programa" --versao | tr -d '\r')"
-          echo "$obtida"
-          [ "$obtida" = "deldel ${{ needs.compilar.outputs.versao }}" ]
-
-      - name: Testes de conformidade
-        run: testes/executar.sh
+          - { alvo: windows-amd64, sistema: windows-2022 }
+          - { alvo: windows-arm64, sistema: windows-11-arm }
+    uses: ./.github/workflows/testes.yml
+    with:
+      alvo: ${{ matrix.alvo }}
+      sistema: ${{ matrix.sistema }}
+      versao: ${{ needs.compilar.outputs.versao }}
+      ref: ${{ inputs.ref }}
 
   verificar_opcional:
     name: Verificar darwin-arm64 (opcional)
     needs: compilar
-    runs-on: macos-15
-    timeout-minutes: 15
-    continue-on-error: true
-
-    defaults:
-      run:
-        shell: bash
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.ref }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: binarios
-          path: binarios
-
-      - name: Versão
-        run: |
-          programa="binarios/deldel-darwin-arm64"
-          chmod +x "$programa"
-          echo "DELDEL=$programa" >> $GITHUB_ENV
-          obtida="$("$programa" --versao | tr -d '\r')"
-          echo "$obtida"
-          [ "$obtida" = "deldel ${{ needs.compilar.outputs.versao }}" ]
-
-      - name: Testes de conformidade
-        run: testes/executar.sh
+    uses: ./.github/workflows/testes.yml
+    with:
+      alvo: darwin-arm64
+      sistema: macos-15
+      versao: ${{ needs.compilar.outputs.versao }}
+      ref: ${{ inputs.ref }}
+      estagio1: false
+      opcional: true
 
   rascunho:
     name: Lançamento em rascunho

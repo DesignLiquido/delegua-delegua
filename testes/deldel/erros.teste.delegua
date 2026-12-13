@@ -1,0 +1,94 @@
+// Erros como o executável `deldel` os informa: código, arquivo, linha e coluna, a linha do código
+// e o marcador sob a coluna. Cada teste executa o próprio interpretador auto-hospedado dentro do
+// deldel, por isso estes testes rodam só no Estágio-0.
+importar { grupo, teste, afirmar } de "testes"
+importar { diagnosticar } de "./ajudantes.delegua"
+importar { formatarErro, linhaDoTexto, primeiraColuna, mensagemSintatica } de "../../fontes/erros.delegua"
+
+var programa = "testes/deldel/programa.delegua"
+
+grupo("formato dos erros", funcao() {
+    teste("cabeçalho, linha do código e marcador", funcao() {
+        afirmar.igual("[E_LEXADOR] a.delegua:2:9 Texto não finalizado.\n  escreva(\"sem fim)\n          ^",
+            formatarErro("E_LEXADOR", "a.delegua", 2, 9, "Texto não finalizado.", "escreva(\"sem fim)"))
+    })
+
+    teste("coluna desconhecida vai para o primeiro caractere da linha", funcao() {
+        afirmar.igual("[E_EXECUCAO] a.delegua:3:5 ruim\n      falhar \"ruim\"\n      ^",
+            formatarErro("E_EXECUCAO", "a.delegua", 3, 0, "ruim", "    falhar \"ruim\""))
+    })
+
+    teste("tabulações são mantidas no marcador", funcao() {
+        afirmar.igual("[E_SINTATICO] a.delegua:1:3 x\n  \tf(\n  \t ^",
+            formatarErro("E_SINTATICO", "a.delegua", 1, 3, "x", "\tf("))
+    })
+
+    teste("sem linha de código, só o cabeçalho", funcao() {
+        afirmar.igual("[E_EXECUCAO] a.delegua:7 ruim", formatarErro("E_EXECUCAO", "a.delegua", 7, 0, "ruim", ""))
+        afirmar.igual("[E_EXECUCAO] a.delegua:7 ruim", formatarErro("E_EXECUCAO", "a.delegua", 7, 40, "ruim", "curta"))
+    })
+
+    teste("linhas e colunas do texto", funcao() {
+        afirmar.igual("b", linhaDoTexto("a\r\nb\r\n", 2))
+        afirmar.igual("", linhaDoTexto("a", 5))
+        afirmar.igual("", linhaDoTexto("a", 0))
+        afirmar.igual(3, primeiraColuna(" \tx"))
+        afirmar.igual(0, primeiraColuna("  "))
+    })
+
+    teste("mensagem sintática cita o lexema uma vez", funcao() {
+        afirmar.igual("Esperado ')'. (em 'escreva')", mensagemSintatica("Esperado ')'.", "escreva"))
+        afirmar.igual("Esperado nome após 'classe'.", mensagemSintatica("Esperado nome após 'classe'.", "classe"))
+        afirmar.igual("Fim inesperado.", mensagemSintatica("Fim inesperado.", ""))
+    })
+})
+
+grupo("erros léxicos e sintáticos", funcao() {
+    teste("texto não finalizado", funcao() {
+        afirmar.igual("[E_LEXADOR] testes/deldel/programa.delegua:2:9 Texto não finalizado.\n  escreva(\"sem fim)\n          ^",
+            diagnosticar("escreva(1)\nescreva(\"sem fim)\n", programa))
+    })
+
+    teste("parêntese não fechado", funcao() {
+        afirmar.igual("[E_SINTATICO] testes/deldel/programa.delegua:2:1 Esperado ')' após argumentos. (em 'escreva')\n  escreva(2)\n  ^",
+            diagnosticar("escreva(1\nescreva(2)\n", programa))
+    })
+
+    teste("herança de várias classes", funcao() {
+        afirmar.igual("[E_SINTATICO] testes/deldel/programa.delegua:3:19 O deldel ainda não suporta herança de várias classes; use 'mescla' para as demais. (em 'B')\n  classe C herda A, B {}\n                    ^",
+            diagnosticar("classe A {}\nclasse B {}\nclasse C herda A, B {}\n", programa))
+    })
+})
+
+grupo("erros de execução", funcao() {
+    teste("linha da declaração que falhou", funcao() {
+        afirmar.igual("[E_EXECUCAO] testes/deldel/programa.delegua:2:1 Variável não definida: 'naoExiste'.\n  var x = naoExiste\n  ^",
+            diagnosticar("var a = 1\nvar x = naoExiste\n", programa))
+        afirmar.igual("[E_EXECUCAO] testes/deldel/programa.delegua:2:1 não tratado\n  falhar \"não tratado\"\n  ^",
+            diagnosticar("var a = 1\nfalhar \"não tratado\"\n", programa))
+    })
+
+    teste("linha dentro de uma função", funcao() {
+        afirmar.igual("[E_EXECUCAO] testes/deldel/programa.delegua:2:5 Método 'inexistente' não existe para dicionário.\n      retorna d.inexistente()\n      ^",
+            diagnosticar("funcao f(d) {\n    retorna d.inexistente()\n}\nf({})\n", programa))
+    })
+
+    teste("linha dentro de um método", funcao() {
+        afirmar.igual("[E_EXECUCAO] testes/deldel/programa.delegua:3:9 Método 'inexistente' não existe em A.\n          retorna isto.inexistente()\n          ^",
+            diagnosticar("classe A {\n    metodo() {\n        retorna isto.inexistente()\n    }\n}\nA().metodo()\n", programa))
+    })
+
+    teste("declarações de classe verificadas ao executar", funcao() {
+        afirmar.igual("[E_EXECUCAO] testes/deldel/programa.delegua:4:1 Classe 'A' não implementa o método 'f' exigido pela interface 'I'.\n  classe A implementa I {\n  ^",
+            diagnosticar("interface I {\n    f(): vazio\n}\nclasse A implementa I {\n    g() { }\n}\n", programa))
+    })
+
+    teste("erro dentro de um módulo informa o arquivo do módulo", funcao() {
+        afirmar.igual("[E_EXECUCAO] testes/linguagem/modulos/falha.delegua:2:5 Índice 10 fora do vetor de tamanho 1.\n      retorna lista[10]\n      ^",
+            diagnosticar("importar { dividirLista } de \"../linguagem/modulos/falha.delegua\"\ndividirLista([1])\n", programa))
+    })
+
+    teste("sem erro", funcao() {
+        afirmar.igual("", diagnosticar("var a = [1, 2]\nvar b = a[1]\n", programa))
+    })
+})

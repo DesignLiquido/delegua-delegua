@@ -1,0 +1,36 @@
+// importar: tudo como, { nomes }, importar(...) como expressão, pacotes da Pacoteca,
+// estado de módulo carregado uma vez, escopo léxico e importação circular.
+importar { grupo, teste, afirmar } de "testes"
+importar tudo como geometria de "./modulos/geometria.delegua"
+importar { incrementar, vezesCarregado } de "./modulos/contador.delegua"
+importar { saudar } de "saudacao"
+importar tudo como cicloA de "./modulos/ciclo-a.delegua"
+importar tudo como cicloB de "./modulos/ciclo-b.delegua"
+
+grupo("módulos", funcao() {
+    teste("importar tudo como e estado carregado uma vez", funcao() {
+        var contador = importar("./modulos/contador")
+        afirmar.igual(12, geometria.areaCirculo(2))
+        afirmar.igual(120, geometria.fatorial(5))
+        afirmar.igual(3, geometria.pi)
+        afirmar.igual(11, incrementar(10))
+        afirmar.igual(11, contador.total)
+        afirmar.igual(1, vezesCarregado())
+        afirmar.igual("módulo", tipo de geometria)
+    })
+
+    teste("pacote da Pacoteca", funcao() {
+        afirmar.igual("Olá, mundo!", saudar("mundo"))
+    })
+
+    teste("funções do módulo não enxergam variáveis de quem chama", funcao() {
+        var quadrado = "do programa principal"
+        afirmar.igual(3, geometria.areaCirculo(1))
+        afirmar.igual("do programa principal", quadrado)
+    })
+
+    teste("importação circular", funcao() {
+        afirmar.igual("b", cicloA.nomeB())
+        afirmar.igual("a", cicloB.chamarA())
+    })
+})

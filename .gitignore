@@ -20,3 +20,9 @@ binarios/
 # Claude
 .claude/
 CLAUDE.md
+
+*.erro
+*.saida
+
+# Dependências de desenvolvimento (pacotes/llvm/testes → testes-delegua)
+/pacotes/

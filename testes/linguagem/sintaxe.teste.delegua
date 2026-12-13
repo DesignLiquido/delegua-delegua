@@ -1,0 +1,72 @@
+// Sintaxe do núcleo de Delégua: `;` opcional, `se`/`enquanto` sem parênteses,
+// comentários, atribuição composta, igualdade por tipo e índice de texto.
+importar { grupo, teste, afirmar } de "testes"
+
+funcao semValor() {
+    retorna
+}
+
+grupo("sintaxe", funcao() {
+    teste("se com e sem parênteses, ponto e vírgula opcional e comentários", funcao() {
+        var x = 10;
+        var y = 3
+        var resultado = ""
+        /* comentário
+           de várias linhas */
+        se x > y {
+            resultado = "maior"
+        } senao {
+            resultado = "menor"
+        }
+        afirmar.igual("maior", resultado)
+        var dez = falso
+        se (x == 10) dez = verdadeiro
+        afirmar.verdadeiro(dez)
+    })
+
+    teste("enquanto e atribuição composta", funcao() {
+        var soma = 0
+        var i = 0
+        enquanto i < 5 {
+            soma += i
+            i = i + 1
+        }
+        soma -= 1
+        soma *= 2
+        afirmar.igual(18, soma)
+    })
+
+    teste("igualdade por tipo e por referência", funcao() {
+        afirmar.verdadeiro("a" == "a")
+        afirmar.falso("a" == "b")
+        afirmar.falso(1 == "1")
+        afirmar.verdadeiro(nulo == nulo)
+        afirmar.falso([1] == [1])
+        var lista = [1]
+        var outra = lista
+        afirmar.verdadeiro(lista == outra)
+        afirmar.falso(lista != outra)
+    })
+
+    teste("índice e comparação de textos", funcao() {
+        afirmar.igual("a", "abc"[0])
+        afirmar.igual("c", "abc"[-1])
+        afirmar.verdadeiro("b" > "a")
+    })
+
+    teste("tipo de", funcao() {
+        afirmar.igual("vetor", tipo de [])
+        afirmar.igual("dicionário", tipo de {})
+        afirmar.igual("número", tipo de 1)
+        afirmar.igual("texto", tipo de "x")
+        afirmar.igual("lógico", tipo de verdadeiro)
+        afirmar.igual("nulo", tipo de nulo)
+        var numero = 3
+        afirmar.igual("número", tipo de numero)
+        afirmar.verdadeiro(tipo de [1] == "vetor")
+    })
+
+    teste("retorna sem valor", funcao() {
+        afirmar.nulo(semValor())
+    })
+})

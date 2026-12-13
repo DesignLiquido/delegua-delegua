@@ -1,0 +1,35 @@
+// Funções, recursão e retorno antecipado.
+importar { grupo, teste, afirmar } de "testes"
+
+funcao fatorial(n) {
+    se n <= 1 { retorna 1 }
+    retorna n * fatorial(n - 1)
+}
+
+funcao maiorDeDois(a, b) {
+    se a > b { retorna a } senao { retorna b }
+}
+
+funcao primeiroPar(lista) {
+    var i = 0
+    enquanto i < lista.tamanho() {
+        se lista[i] % 2 == 0 { retorna lista[i] }
+        i += 1
+    }
+    retorna nulo
+}
+
+grupo("funções", funcao() {
+    teste("recursão", funcao() {
+        afirmar.igual(3628800, fatorial(10))
+    })
+
+    teste("se/senão com retorna", funcao() {
+        afirmar.igual(7, maiorDeDois(3, 7))
+    })
+
+    teste("retorno de dentro de um laço", funcao() {
+        afirmar.igual(8, primeiroPar([1, 3, 8, 10]))
+        afirmar.nulo(primeiroPar([1]))
+    })
+})

@@ -15,7 +15,7 @@ classe PalavrasReservadas {
         var semAcento: texto[] = ["a", "a", "a", "a", "e", "e", "i", "o", "o", "o", "u", "c"]
         var i: inteiro = 0
         enquanto i < comAcento.tamanho() {
-            resultado = resultado.substituir(comAcento[i], semAcento[i])
+            resultado = resultado.dividir(comAcento[i]).juntar(semAcento[i])
             i = i + 1
         }
         retorna resultado

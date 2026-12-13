@@ -1,0 +1,62 @@
+// Primitivas de texto. Índices e tamanhos contam caracteres, inclusive acentuados.
+importar { grupo, teste, afirmar } de "testes"
+
+grupo("textos", funcao() {
+    teste("tamanho, índice, subtexto, fatiar e encontrar com acentos", funcao() {
+        var s = "ação é ok"
+        afirmar.igual(9, s.tamanho())
+        afirmar.igual("ç", s[1])
+        afirmar.igual("k", s[-1])
+        afirmar.igual("ção", s.subtexto(1, 4))
+        afirmar.igual("é ok", s.fatiar(5))
+        afirmar.igual(5, s.encontrar("é"))
+        afirmar.igual(7, s.encontrar("o", 4))
+        afirmar.igual(-1, "abcb".encontrar("z"))
+        afirmar.igual(3, "abcb".encontrar("b", 2))
+    })
+
+    teste("aparar", funcao() {
+        afirmar.igual("a b|", " a b ".aparar() + "|")
+        afirmar.igual("a |", " a ".apararInicio() + "|")
+        afirmar.igual(" a|", " a ".apararFim() + "|")
+    })
+
+    teste("maiúsculas e minúsculas", funcao() {
+        afirmar.igual("abc", "AbC".minusculo())
+        afirmar.igual("ABC", "abc".maiusculo())
+        afirmar.igual("AÇÃO", "ação".maiusculo())
+    })
+
+    teste("inclui e terminaCom", funcao() {
+        afirmar.verdadeiro("abc".inclui("b"))
+        afirmar.falso("abc".inclui("z"))
+        afirmar.verdadeiro("abc".terminaCom("bc"))
+        afirmar.falso("abc".terminaCom("a"))
+    })
+
+    teste("substituir troca a primeira ocorrência", funcao() {
+        afirmar.igual("a-bX", "aXbX".substituir("X", "-"))
+        afirmar.igual("abc", "abc".substituir("z", "-"))
+    })
+
+    teste("dividir e inverter", funcao() {
+        afirmar.igual("['a', 'b', 'c']", texto("a-b-c".dividir("-")))
+        afirmar.igual("['a', 'b']", texto("ab".dividir("")))
+        afirmar.igual("cba", "abc".inverter())
+        afirmar.igual("oãç", "ção".inverter())
+    })
+
+    teste("concatenar, fatiar e subtexto", funcao() {
+        afirmar.igual("abcde", "abc".concatenar("d", "e"))
+        afirmar.igual("bc", "abcd".fatiar(1, 3))
+        afirmar.igual("cd", "abcd".fatiar(-2))
+        afirmar.igual("bc", "abc".subtexto(1))
+    })
+
+    teste("identificadores e palavras reservadas acentuados", funcao() {
+        var ação = "ok"
+        var resultado = ""
+        se não falso { resultado = ação } senão { resultado = "não" }
+        afirmar.igual("ok", resultado)
+    })
+})

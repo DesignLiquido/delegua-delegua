@@ -1,0 +1,20 @@
+// Interpolação de textos e acesso a chaves de dicionário com ponto.
+importar { grupo, teste, afirmar } de "testes"
+
+grupo("interpolação e chaves com ponto", funcao() {
+    teste("dicionario.chave", funcao() {
+        var d = {"a": {"b": 5}, "lista": [1, 2]}
+        afirmar.igual(5, d.a.b)
+        afirmar.igual("[1, 2]", texto(d.lista))
+        afirmar.nulo(d.inexistente)
+        d.c = 3
+        afirmar.igual(3, d["c"])
+    })
+
+    teste("interpolação", funcao() {
+        var d = {"a": {"b": 5}}
+        var nome = "Ana"
+        afirmar.igual("Olá, Ana! 3 5 fim", "Olá, ${nome}! ${1 + 2} ${d.a.b} fim")
+        afirmar.igual("sem interpolação $ {x} ${", "sem interpolação $ {x} ${")
+    })
+})

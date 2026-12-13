@@ -1,0 +1,58 @@
+// Módulos nativos: arquivos, processo, argumentos, tempo e rede (interface do delegua-node).
+importar { grupo, teste, afirmar } de "testes"
+importar tudo como arquivos de "arquivos"
+importar tudo como processo de "processo"
+importar tudo como argumentos de "argumentos"
+importar tudo como tempo de "tempo"
+importar tudo como rede de "rede"
+
+grupo("módulos nativos", funcao() {
+    teste("arquivos", funcao() {
+        var diretorio = arquivos.juntarCaminhos(arquivos.diretorioAtual(), "testes-nativos-temporario")
+        se arquivos.existe(diretorio) { arquivos.remover(arquivos.juntarCaminhos(diretorio, "a.txt")) }
+        afirmar.verdadeiro(arquivos.criarDiretorio(diretorio) ou arquivos.eDiretorio(diretorio))
+        var caminho = arquivos.juntarCaminhos(diretorio, "a.txt")
+        afirmar.verdadeiro(arquivos.escreverTexto(caminho, "linha 1\nação"))
+        afirmar.igual("linha 1\nação", arquivos.lerTexto(caminho))
+        afirmar.verdadeiro(arquivos.eArquivo(caminho))
+        afirmar.falso(arquivos.eDiretorio(caminho))
+        afirmar.igual("['a.txt']", texto(arquivos.listarDiretorio(diretorio)))
+        afirmar.igual("a.txt", arquivos.nomeBase(caminho))
+        afirmar.nulo(arquivos.lerTexto(arquivos.juntarCaminhos(diretorio, "nao-existe.txt")))
+        afirmar.verdadeiro(arquivos.remover(caminho))
+        afirmar.falso(arquivos.existe(caminho))
+        arquivos.remover(diretorio)
+        afirmar.falso(arquivos.existe(diretorio))
+    })
+
+    teste("processo", funcao() {
+        afirmar.nulo(processo.variavelAmbiente("DELDEL_VARIAVEL_QUE_NAO_EXISTE"))
+        processo.definirVariavelAmbiente("DELDEL_TESTE", "valor")
+        afirmar.igual("valor", processo.variavelAmbiente("DELDEL_TESTE"))
+    })
+
+    teste("argumentos (o executor de testes não passa argumentos)", funcao() {
+        afirmar.igual(0, argumentos.quantidade)
+        afirmar.falso(argumentos.temArgumento("x"))
+        afirmar.igual("padrão", argumentos.obterArgumento("x", "padrão"))
+    })
+
+    teste("tempo", funcao() {
+        afirmar.verdadeiro(tempo.carimboDeTempoUnix() > 1700000000)
+        afirmar.verdadeiro(tempo.monotonicoMilissegundos() >= 0)
+    })
+
+    teste("rede: servidor e cliente no mesmo processo", funcao() {
+        var servidor = rede.escutar("127.0.0.1", 0)
+        var porta = rede.portaLocal(servidor)
+        var cliente = rede.conectar("127.0.0.1", porta, 2000)
+        var conexao = rede.aceitar(servidor, 2000)
+        afirmar.verdadeiro(rede.escrever(cliente, "olá, rede\n"))
+        afirmar.igual("olá, rede\n", rede.lerAte(conexao, "\n", 100, 2000))
+        rede.fechar(conexao)
+        rede.fechar(cliente)
+        rede.fechar(servidor)
+        afirmar.igual("a%20b%2F%C3%A7", rede.codificarComponenteUrl("a b/ç"))
+        afirmar.igual("a b/ç", rede.decodificarComponenteUrl("a%20b%2F%C3%A7"))
+    })
+})

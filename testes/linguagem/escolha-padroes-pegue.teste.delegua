@@ -1,0 +1,78 @@
+// escolha (casos agrupados, padrao, retorna), valores padrão de parâmetros e pegue com tipo.
+importar { grupo, teste, afirmar } de "testes"
+
+var registro = []
+
+funcao classificar(x) {
+    escolha x {
+        caso 1:
+            registro.adicionar("um")
+        caso 2:
+        caso 3:
+            registro.adicionar("dois ou três")
+        caso "a":
+            registro.adicionar("letra")
+            retorna "saiu"
+        padrao:
+            registro.adicionar("outro")
+    }
+    retorna "fim"
+}
+
+funcao saudar(nome = "mundo", pontuacao = "!") { retorna "Olá, " + nome + pontuacao }
+
+classe Conta {
+    saldo: número
+    titular: texto
+    construtor() { isto.saldo = 10
+ isto.titular = "anônimo" }
+    depositar(valor = 5) { isto.saldo = isto.saldo + valor }
+}
+
+classe ErroA { mensagem: texto }
+classe ErroB { mensagem: texto }
+
+funcao capturar(qual) {
+    tente {
+        se qual == "a" { falhar ErroA() }
+        se qual == "b" { falhar ErroB() }
+        falhar "texto"
+    } pegue (erro: ErroA) {
+        retorna "pegou A"
+    } pegue (erro: ErroB) {
+        retorna "pegou B"
+    } pegue (erro) {
+        retorna "pegou outro"
+    }
+}
+
+grupo("escolha, valores padrão e pegue com tipo", funcao() {
+    teste("escolha com casos agrupados, padrao e retorna", funcao() {
+        afirmar.igual("fim", classificar(1))
+        afirmar.igual("fim", classificar(2))
+        afirmar.igual("fim", classificar(3))
+        afirmar.igual("saiu", classificar("a"))
+        afirmar.igual("fim", classificar(9))
+        afirmar.igual("['um', 'dois ou três', 'dois ou três', 'letra', 'outro']", texto(registro))
+    })
+
+    teste("valores padrão de parâmetros", funcao() {
+        afirmar.igual("Olá, mundo!", saudar())
+        afirmar.igual("Olá, Ana!", saudar("Ana"))
+        afirmar.igual("Olá, Ana?", saudar("Ana", "?"))
+    })
+
+    teste("valor padrão em método", funcao() {
+        var c = Conta()
+        c.depositar()
+        c.depositar(1)
+        afirmar.igual(16, c.saldo)
+        afirmar.igual("anônimo", c.titular)
+    })
+
+    teste("pegue com tipo", funcao() {
+        afirmar.igual("pegou A", capturar("a"))
+        afirmar.igual("pegou B", capturar("b"))
+        afirmar.igual("pegou outro", capturar("c"))
+    })
+})

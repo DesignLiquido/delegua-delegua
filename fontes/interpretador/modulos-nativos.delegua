@@ -112,7 +112,7 @@ classe ModulosNativos {
             falhar(modulo + "." + nomeFuncao + ": argumento " + texto(posicao + 1) + " deve ser número.")
         }
         var n: número = v["valor"]
-        var i: inteiro = n
+        var i: inteiro = inteiro(n)
         retorna i
     }
 
@@ -154,7 +154,7 @@ classe ModulosNativos {
             falhar("rede." + nomeFuncao + ": argumento " + texto(posicao + 1) + " deve ser um soquete.")
         }
         var n: número = v["valor"]
-        var i: inteiro = n
+        var i: inteiro = inteiro(n)
         var chave: texto = texto(i)
         se nao isto.soquetes.contem(chave) {
             falhar("rede." + nomeFuncao + ": soquete já fechado.")
@@ -534,7 +534,7 @@ classe ModulosNativos {
             var valorSoquete: dicionário = isto.argumentoQualquer(args, 0)
             rede.fechar(isto.soqueteDe(nomeFuncao, args, 0))
             var n: número = valorSoquete["valor"]
-            var i: inteiro = n
+            var i: inteiro = inteiro(n)
             isto.soquetes.remover(texto(i))
             retorna isto.criarNulo()
         }

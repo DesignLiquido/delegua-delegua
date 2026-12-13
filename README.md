@@ -37,16 +37,19 @@ O módulo `criptografia` liga o OpenSSL no Linux e no macOS (`libssl-dev` ou equ
 
 ### Executáveis de publicação
 
-`ferramentas/compilar-binarios.sh` compila, com o [zig](https://ziglang.org), os executáveis de Linux, macOS e Windows (amd64 e arm64) em `binarios/`. No Linux e no macOS, o OpenSSL é compilado do código-fonte e ligado estaticamente. O fluxo de trabalho `Binários` faz o mesmo e executa os testes de conformidade com cada um no seu sistema; com uma tag `vX.Y.Z` igual à versão do `pacoteca.jsonc`, cria um lançamento em rascunho.
+`ferramentas/compilar-binarios.sh` compila, com o [zig](https://ziglang.org), os executáveis de Linux, macOS e Windows (amd64 e arm64) em `binarios/`. No Linux e no macOS, o OpenSSL é compilado do código-fonte e ligado estaticamente. O fluxo de trabalho `Binários` faz o mesmo e executa os testes com cada um no seu sistema; com uma tag `vX.Y.Z` igual à versão do `pacoteca.jsonc`, cria um lançamento em rascunho.
 
 ## Uso do `deldel`
 
-`deldel <arquivo.delegua>` executa o programa, e `deldel --versao` mostra a versão. `deldel testar [diretorio] [--interpretador comando]` executa os testes `*.teste.delegua` com o executor do pacote [`testes`](https://github.com/DesignLiquido/testes-delegua), procurado como um `importar ... de "testes"` (em `pacotes/llvm/testes` ou `pacotes/node/testes`). Erros vão para a saída de erro no formato `[CODIGO] arquivo:linha mensagem` e o código de saída é 1 (2 sem argumento):
+`deldel <arquivo.delegua>` executa o programa, e `deldel --versao` mostra a versão. `deldel testar [diretorio] [--interpretador comando]` executa os testes `*.teste.delegua` com o executor do pacote [`testes`](https://github.com/DesignLiquido/testes-delegua), procurado como um `importar ... de "testes"` (em `pacotes/llvm/testes` ou `pacotes/node/testes`). Erros vão para a saída de erro no formato `[CODIGO] arquivo:linha:coluna mensagem`, seguido da linha do código e de um marcador sob a coluna, e o código de saída é 1 (2 sem argumento). Os códigos são `E_LEXADOR`, `E_SINTATICO`, `E_EXECUCAO` e `E_ARQUIVO`. Erros léxicos e sintáticos apontam o símbolo; erros de execução apontam o início da declaração em que ocorreram:
 
 ```text
-[E_LEXADOR] programa.delegua:2 Texto não finalizado.
-[E_SINTATICO] programa.delegua:1 Recurso ainda não suportado pelo deldel: 'classe'.
-[E_EXECUCAO] programa.delegua:2 Variável não definida: 'naoExiste'.
+[E_LEXADOR] programa.delegua:2:9 Texto não finalizado.
+  escreva("sem fim)
+          ^
+[E_EXECUCAO] programa.delegua:2:1 Variável não definida: 'naoExiste'.
+  escreva(naoExiste)
+  ^
 ```
 
 Recursos suportados:
@@ -67,7 +70,7 @@ Recursos suportados:
 - primitivas de dicionário: `tamanho`, `contem`, `remover`, `chaves`, `valores`, `itens` (tuplas), `obter(chave[, padrao])`, `mesclar`/`concatenar`;
 - primitivas de número: `absoluto`, `arredondarParaBaixo`, `arredondarParaCima`;
 - primitivas de texto (contam caracteres, inclusive acentuados): `tamanho`, índice, `dividir`, `aparar`, `apararInicio`, `apararFim`, `maiusculo`, `minusculo`, `concatenar`, `inclui`/`contem`, `terminaCom`, `encontrar`, `subtexto`, `fatiar`, `substituir` (primeira ocorrência), `inverter`;
-- nativas: `escreva` (vários argumentos), `tamanho`, `texto`, `numero`, `inteiro`, `real`, `longo`, `tipo`, `concatenar`, `leia`, `arredondar(n, casas)`, `aleatorio`, `aleatorioEntre`, `intervalo`, `clonar` (profundo), `tupla`, `vetor`, `somar`, `maximo`, `minimo`, `ordenar`, `incluido`, `reduzir`, `mapear`, `filtrarPor`, `paraCada`, `algum`, `todos`/`todosEmCondicao`, `encontrar`/`primeiroEmCondicao`, `encontrarIndice`, `encontrarUltimo`, `encontrarUltimoIndice`;
+- nativas: `escreva` (vários argumentos), `tamanho`, `texto`, `numero`, `inteiro`, `real`, `longo`, `concatenar`, `leia`, `arredondar(n, casas)`, `aleatorio`, `aleatorioEntre`, `intervalo`, `clonar` (profundo), `tupla`, `vetor`, `somar`, `maximo`, `minimo`, `ordenar`, `incluido`, `reduzir`, `mapear`, `filtrarPor`, `paraCada`, `algum`, `todos`/`todosEmCondicao`, `encontrar`/`primeiroEmCondicao`, `encontrarIndice`, `encontrarUltimo`, `encontrarUltimoIndice`;
 - módulos: `importar tudo como m de "./arquivo.delegua"` (acesso `m.nome`), `importar { a, b } de "..."`, `var m = importar("...")`; caminhos relativos ao arquivo que importa (`.delegua` opcional); pacotes da Pacoteca por nome (`importar { f } de "pacote"`), procurados em `pacotes/llvm/<nome>` e `pacotes/node/<nome>` subindo a partir do arquivo, pelo `pontoDeEntrada` do `pacoteca.jsonc`. Cada módulo executa uma vez, em escopo próprio; importações circulares recebem o módulo ainda incompleto. Erros dentro de um módulo informam o arquivo e a linha do módulo.
 
 Módulos nativos, com a interface do delegua-node: `arquivos` (`existe`, `eArquivo`, `eDiretorio`, `lerTexto` — nulo se não existir —, `escreverTexto`, `criarDiretorio`, `remover`, `renomear`, `listarDiretorio`, `juntarCaminhos`, `diretorioPai`, `nomeBase`, `caminhoAbsoluto`, `diretorioAtual`, `diretorioPessoal`), `processo` (`sair`, `escreverErro`, `variavelAmbiente` — nulo se não definida —, `definirVariavelAmbiente`, `executar`, `executarCapturando`, `ultimoCodigoSaida`, `sistemaOperacional`, `arquitetura`), `argumentos` (argumentos depois do arquivo `.delegua`, `--` inicial ignorado: `quantidade`, `argumentos`, `argumentosNomeados`, `temArgumento`, `obterArgumento` para `--nome valor`/`--nome=valor`/`-x valor`, `argumento(i)`, `quantidadeArgumentos`), `tempo` (`carimboDeTempoUnix`, `carimboDeTempoUnixMilissegundos`, `monotonicoMilissegundos`, `dormir`) e `rede` (`escutar`, `portaLocal`, `aceitar`, `conectar`, `ler`, `lerAte`, `escrever`, `escreverArquivo`, `fechar`, `ultimoErro`, `codificarComponenteUrl`, `decodificarComponenteUrl`). `rede.escreverArquivo` lê o arquivo como texto (o delegua-llvm ainda não tem a função), então não serve para arquivos com bytes nulos. `criptografia` (`codificarBase64`, `decodificarBase64`, `md5`, `sha1`, `sha256`, `sha512`, `hmacSha256`, `hmacSha512`, `gerarUuid`, `gerarTextoAleatorio` — hexadecimal de n bytes, como no delegua-node) usa o OpenSSL ou, no Windows, a CNG.
@@ -80,11 +83,26 @@ Ainda não suportados: herança de várias classes (`herda A, B`; use `mescla`),
 
 ## Testes
 
+Os testes usam o pacote [`testes`](https://github.com/DesignLiquido/testes-delegua) (`grupo`, `teste`, `afirmar`), que precisa estar em `pacotes/llvm/testes` (um clone, ou um link para um clone):
+
 ```sh
-testes/executar.sh        # compara cada testes/execucao/*.delegua com .saida/.erro
+git clone https://github.com/DesignLiquido/testes-delegua pacotes/llvm/testes
+# Estágio-0: o deldel compilado executa testes/ (o interpretador precisa de caminho absoluto)
+fontes/deldel testar testes --interpretador "$PWD/fontes/deldel"
 ```
 
-Cada caso tem a saída esperada em `<caso>.saida` e, para casos de erro, a saída de erro esperada em `<caso>.erro` (código de saída esperado 1).
+No Estágio-1, `--interpretador` é um script que executa `deldel fontes/execucao.delegua "$@"`, e só `testes/linguagem` é executado.
+
+- `testes/linguagem/`: a linguagem como o deldel a interpreta (valores, nativas, classes, exceções, módulos, módulos nativos) e as mensagens de erro de execução e de carga de módulos.
+- `testes/deldel/`: o próprio interpretador, importado de `fontes/delegua.delegua`: posições (linha e coluna) de lexador e avaliador sintático, linha dos erros de execução e o formato em que o executável os informa (`fontes/erros.delegua`). Só no Estágio-0: no Estágio-1 seriam dois níveis de interpretação.
+
+O fluxo de trabalho `Testes` (`.github/workflows/testes.yml`) executa os testes nos estágios 0 e 1 com cada executável que o fluxo `Binários` compila, em todo pull request.
+
+## Auto-hospedagem
+
+- Estágio-0: o `deldel`, compilado pelo `delegua-llvm`, executa programas Delégua. É o que o Estágio-0 do fluxo `Testes` verifica.
+- Estágio-1: o `deldel` executa o próprio código-fonte, que por sua vez executa o programa: `deldel fontes/execucao.delegua programa.delegua`. É o que o Estágio-1 do fluxo `Testes` verifica.
+- Estágio-2: dois níveis, `deldel fontes/execucao.delegua fontes/execucao.delegua programa.delegua`.
 
 ## Pacote Pacoteca
 

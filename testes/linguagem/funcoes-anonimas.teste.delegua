@@ -1,0 +1,99 @@
+// Funções anônimas: captura de variáveis (fechamentos), funções em vetores e dicionários,
+// parâmetros variádicos e o padrão de rotas/middlewares do Líquido.
+importar { grupo, teste, afirmar } de "testes"
+
+funcao criarContador() {
+    var contagem = 0
+    retorna funcao() {
+        contagem += 1
+        retorna contagem
+    }
+}
+
+var dobrar = funcao(x) { retorna x * 2 }
+
+funcao aplicarTodas(valor, ...funcoes) {
+    var resultado = valor
+    para cada f em funcoes {
+        resultado = f(resultado)
+    }
+    retorna resultado
+}
+
+funcao juntarTudo(separador, ...partes) {
+    retorna partes.juntar(separador)
+}
+
+// Como no Líquido: o registrador guarda as funções de rota e um método devolve um
+// middleware que enxerga `isto` e os parâmetros.
+classe Registrador {
+    rotas: vetor
+    prefixo: texto
+
+    construtor(prefixo) {
+        isto.rotas = []
+        isto.prefixo = prefixo
+    }
+
+    rotaGet(...funcoes) {
+        para cada f em funcoes { isto.rotas.adicionar(f) }
+        retorna funcoes.tamanho()
+    }
+
+    exigir(valorEsperado) {
+        var registrador = isto
+        retorna funcao(requisicao, resposta) {
+            se requisicao["usuario"] != valorEsperado {
+                resposta["status"] = 401
+                retorna falso
+            }
+            resposta["origem"] = registrador.prefixo
+            retorna verdadeiro
+        }
+    }
+}
+
+grupo("funções anônimas", funcao() {
+    teste("fechamentos têm estado próprio", funcao() {
+        var a = criarContador()
+        var b = criarContador()
+        afirmar.igual(1, a())
+        afirmar.igual(2, a())
+        afirmar.igual(3, a())
+        afirmar.igual(1, b())
+    })
+
+    teste("funções em vetores e dicionários", funcao() {
+        var operacoes = [dobrar, funcao(x) { retorna x + 100 }]
+        var tabela = {"quadrado": funcao(x) { retorna x * x }}
+        afirmar.igual(10, operacoes[0](5))
+        afirmar.igual(105, operacoes[1](5))
+        afirmar.igual(25, tabela["quadrado"](5))
+        afirmar.igual("função", tipo de dobrar)
+    })
+
+    teste("parâmetros variádicos", funcao() {
+        afirmar.igual(11, aplicarTodas(3, dobrar, dobrar, funcao(x) { retorna x - 1 }))
+        afirmar.igual(7, aplicarTodas(7))
+        afirmar.igual("a-b-c", juntarTudo("-", "a", "b", "c"))
+        afirmar.igual(0, juntarTudo("-").tamanho())
+    })
+
+    teste("rotas e middlewares", funcao() {
+        var liquido = Registrador("/api")
+        afirmar.igual(2, liquido.rotaGet(liquido.exigir("ana"), funcao(requisicao, resposta) {
+            resposta["corpo"] = "Olá, " + requisicao["usuario"]
+            retorna verdadeiro
+        }))
+        var atender = funcao(usuario) {
+            var requisicao = {"usuario": usuario}
+            var resposta = {"status": 200}
+            para cada rota em liquido.rotas {
+                se nao rota(requisicao, resposta) { sustar }
+            }
+            retorna resposta
+        }
+        afirmar.igual("{\"status\":200,\"origem\":\"/api\",\"corpo\":\"Olá, ana\"}", texto(atender("ana")))
+        afirmar.igual("{\"status\":401}", texto(atender("beto")))
+    })
+})

@@ -1,0 +1,56 @@
+// Vetores: literais, índice, atribuição por índice, referência compartilhada e primitivas.
+importar { grupo, teste, afirmar } de "testes"
+
+funcao adicionarUm(lista) {
+    lista.adicionar(1)
+    retorna lista.tamanho()
+}
+
+grupo("vetores", funcao() {
+    teste("literal, tamanho e índice (negativo conta do fim)", funcao() {
+        var v = [1, "a", verdadeiro, nulo, [2, 3], {"k": "x"},]
+        afirmar.igual("[1, 'a', verdadeiro, nulo, [2, 3], {\"k\":\"x\"}]", texto(v))
+        afirmar.igual(6, v.tamanho())
+        afirmar.igual(6, tamanho(v))
+        afirmar.igual("a", v[1])
+        afirmar.igual("{\"k\":\"x\"}", texto(v[-1]))
+        afirmar.igual(2, v[4][0])
+    })
+
+    teste("referência compartilhada", funcao() {
+        var v = [1, 2]
+        var w = v
+        w.adicionar(42)
+        afirmar.igual(3, v.tamanho())
+        afirmar.igual(42, v[-1])
+    })
+
+    teste("atribuição por índice e remoção", funcao() {
+        var numeros = []
+        numeros[0] = 10
+        numeros.adicionar(20)
+        numeros.adicionar(30)
+        numeros[1] = 21
+        afirmar.igual("[10, 21, 30]", texto(numeros))
+        afirmar.igual(30, numeros.removerUltimo())
+        afirmar.igual(10, numeros.removerPrimeiro())
+        afirmar.igual("[21]", texto(numeros))
+    })
+
+    teste("juntar, fatiar, inclui e contem", funcao() {
+        var letras = ["a", "b", "c", "d"]
+        afirmar.igual("a-b-c-d", letras.juntar("-"))
+        afirmar.igual("a,b,c,d", letras.juntar())
+        afirmar.igual("['b', 'c']", texto(letras.fatiar(1, 3)))
+        afirmar.igual("['c', 'd']", texto(letras.fatiar(-2)))
+        afirmar.verdadeiro(letras.inclui("c"))
+        afirmar.falso(letras.inclui("z"))
+        afirmar.verdadeiro(letras.contem("a"))
+    })
+
+    teste("vetor passado a uma função é o mesmo", funcao() {
+        var vazio = []
+        afirmar.igual(1, adicionarUm(vazio))
+        afirmar.igual("[1]", texto(vazio))
+    })
+})

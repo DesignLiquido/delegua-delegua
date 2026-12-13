@@ -1,0 +1,22 @@
+// Módulo criptografia (OpenSSL no Linux e no macOS, CNG no Windows).
+importar { grupo, teste, afirmar } de "testes"
+importar tudo como criptografia de "criptografia"
+
+grupo("criptografia", funcao() {
+    teste("base64", funcao() {
+        afirmar.igual("b2zDoSwgbXVuZG8=", criptografia.codificarBase64("olá, mundo"))
+        afirmar.igual("olá, mundo", criptografia.decodificarBase64("b2zDoSwgbXVuZG8="))
+    })
+
+    teste("hashes e hmac", funcao() {
+        afirmar.igual("9052d8d5fa1344bfcea7c6a43bb1bdf0308624b60bcc2961c1359bedced30fde", criptografia.hmacSha256("dados", "chave"))
+        afirmar.igual("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", criptografia.sha256("abc"))
+        afirmar.igual("900150983cd24fb0d6963f7d28e17f72", criptografia.md5("abc"))
+        afirmar.igual("a9993e364706816aba3e25717850c26c9cd0d89d", criptografia.sha1("abc"))
+    })
+
+    teste("uuid e texto aleatório", funcao() {
+        afirmar.igual(36, criptografia.gerarUuid().tamanho())
+        afirmar.igual(24, criptografia.gerarTextoAleatorio(12).tamanho())
+    })
+})

@@ -1,0 +1,124 @@
+// Erros de execução e de carga de módulos: as mensagens que o deldel informa.
+// Os erros que só acontecem no nível do arquivo (léxicos, sintáticos, declarações de
+// classe e interface, importações) estão em `programas/`, carregados com `importar(...)`.
+importar { grupo, teste, afirmar } de "testes"
+importar { mensagemDoErro } de "./ajudantes.delegua"
+importar { dividirLista } de "./modulos/falha.delegua"
+
+classe estrangeira Modelo {
+    salvar()
+}
+
+classe Usuario herda Modelo {
+    nome: texto
+    salvar() { retorna "salvo" }
+}
+
+classe ComMetodo {
+    metodo() {
+        retorna isto.inexistente()
+    }
+}
+
+grupo("erros de execução", funcao() {
+    teste("índice fora do vetor", funcao() {
+        afirmar.igual("Índice 5 fora do vetor de tamanho 1.", mensagemDoErro(funcao() {
+            var v = [1]
+            retorna v[5]
+        }))
+    })
+
+    teste("variável não definida", funcao() {
+        afirmar.igual("Variável não definida: 'naoExiste'.", mensagemDoErro(funcao() {
+            retorna naoExiste
+        }))
+    })
+
+    teste("falhar com texto", funcao() {
+        afirmar.igual("não tratado", mensagemDoErro(funcao() {
+            falhar "não tratado"
+        }))
+    })
+
+    teste("método inexistente em dicionário", funcao() {
+        afirmar.igual("Método 'inexistente' não existe para dicionário.", mensagemDoErro(funcao() {
+            var d = {}
+            retorna d.inexistente()
+        }))
+    })
+
+    teste("método inexistente em objeto", funcao() {
+        afirmar.igual("Método 'inexistente' não existe em ComMetodo.", mensagemDoErro(funcao() {
+            retorna ComMetodo().metodo()
+        }))
+    })
+
+    teste("para cada sobre valor não iterável", funcao() {
+        afirmar.igual("Valor do tipo número não é iterável em 'para cada'.", mensagemDoErro(funcao() {
+            para cada x em 42 { }
+        }))
+    })
+
+    teste("classe estrangeira não é instanciável", funcao() {
+        afirmar.igual("salvo", Usuario().salvar())
+        afirmar.igual("Não é possível instanciar a classe estrangeira 'Modelo' diretamente.", mensagemDoErro(funcao() {
+            retorna Modelo()
+        }))
+    })
+
+    teste("erro dentro de um módulo", funcao() {
+        afirmar.igual("Índice 10 fora do vetor de tamanho 1.", mensagemDoErro(funcao() {
+            retorna dividirLista([1])
+        }))
+    })
+})
+
+grupo("erros no nível do arquivo", funcao() {
+    teste("texto não finalizado", funcao() {
+        afirmar.igual("Erro léxico em testes/linguagem/programas/erro-lexico.delegua:2:9: Texto não finalizado.", mensagemDoErro(funcao() {
+            importar("./programas/erro-lexico.delegua")
+        }))
+    })
+
+    teste("parêntese não fechado", funcao() {
+        afirmar.igual("Erro de sintaxe em testes/linguagem/programas/erro-sintatico.delegua:2:1: Esperado ')' após expressão.", mensagemDoErro(funcao() {
+            importar("./programas/erro-sintatico.delegua")
+        }))
+    })
+
+    teste("herança de várias classes", funcao() {
+        afirmar.igual("Erro de sintaxe em testes/linguagem/programas/erro-nao-suportado.delegua:3:19: O deldel ainda não suporta herança de várias classes; use 'mescla' para as demais.", mensagemDoErro(funcao() {
+            importar("./programas/erro-nao-suportado.delegua")
+        }))
+    })
+
+    teste("classe que não implementa a interface", funcao() {
+        afirmar.igual("Classe 'A' não implementa o método 'f' exigido pela interface 'I'.", mensagemDoErro(funcao() {
+            importar("./programas/erro-interface.delegua")
+        }))
+    })
+
+    teste("classe que não implementa o método abstrato", funcao() {
+        afirmar.igual("Classe 'U' não implementa o método abstrato 'salvar' da classe 'Modelo'.", mensagemDoErro(funcao() {
+            importar("./programas/erro-metodo-abstrato.delegua")
+        }))
+    })
+
+    teste("sustar fora de um laço", funcao() {
+        afirmar.igual("'sustar' fora de um laço.", mensagemDoErro(funcao() {
+            importar("./programas/erro-sustar.delegua")
+        }))
+    })
+
+    teste("módulo inexistente", funcao() {
+        afirmar.igual("Módulo não encontrado: '../modulos/nao-existe.delegua'.", mensagemDoErro(funcao() {
+            importar("./programas/erro-modulo-ausente.delegua")
+        }))
+    })
+
+    teste("nome que o módulo não declara", funcao() {
+        afirmar.igual("'inexistente' não é declarado em testes/linguagem/modulos/falha.delegua.", mensagemDoErro(funcao() {
+            importar("./programas/erro-nome-importado.delegua")
+        }))
+    })
+})

@@ -1,0 +1,93 @@
+// interface/implementa, eInstanciaDe, mescla, sobrecarga de operadores, extensão e asserção.
+importar { grupo, teste, afirmar } de "testes"
+
+var registro = []
+
+interface Imprimivel {
+    titulo: texto
+    imprimir(): vazio
+}
+
+classe Relatorio implementa Imprimivel {
+    titulo: texto
+    construtor(t) { isto.titulo = t }
+    imprimir() { registro.adicionar("Relatório: " + isto.titulo) }
+}
+
+classe Registravel {
+    registrar(msg) { registro.adicionar("[LOG] " + msg) }
+    log() { registro.adicionar("mixin") }
+}
+
+classe Servico mescla Registravel {
+    executar() { isto.registrar("executando") }
+    log() { registro.adicionar("classe") }
+}
+
+classe Vetor2 {
+    x: número
+    y: número
+    construtor(x, y) { isto.x = x
+        isto.y = y }
+    operador +(outro) { retorna Vetor2(isto.x + outro.x, isto.y + outro.y) }
+    operador ==(outro) { retorna isto.x == outro.x e isto.y == outro.y }
+    operador *(k) { retorna Vetor2(isto.x * k, isto.y * k) }
+}
+
+extensão de texto {
+    gritar() { retorna isto.maiusculo() + "!!!" }
+}
+
+extensao de número {
+    dobro() { retorna isto * 2 }
+}
+
+extensao de vetor {
+    primeiro() { retorna isto[0] }
+}
+
+grupo("orientação a objetos", funcao() {
+    teste("interface e eInstanciaDe", funcao() {
+        registro = []
+        var r = Relatorio("Vendas")
+        r.imprimir()
+        afirmar.igual("['Relatório: Vendas']", texto(registro))
+        afirmar.verdadeiro(r.eInstanciaDe(Relatorio))
+    })
+
+    teste("mescla: métodos da classe têm prioridade", funcao() {
+        registro = []
+        var s = Servico()
+        s.executar()
+        s.log()
+        afirmar.igual("['[LOG] executando', 'classe']", texto(registro))
+        afirmar.falso(s.eInstanciaDe(Registravel))
+        afirmar.verdadeiro(s.eInstanciaDe(Servico))
+    })
+
+    teste("sobrecarga de operadores", funcao() {
+        var a = Vetor2(1, 2) + Vetor2(3, 4)
+        afirmar.igual(4, a.x)
+        afirmar.igual(6, a.y)
+        afirmar.verdadeiro(Vetor2(1, 1) == Vetor2(1, 1))
+        afirmar.falso(Vetor2(1, 1) == Vetor2(1, 2))
+        afirmar.igual(8, (a * 2).x)
+    })
+
+    teste("extensões de texto, número e vetor", funcao() {
+        afirmar.igual("OLÁ!!!", "olá".gritar())
+        afirmar.igual(42, (21).dobro())
+        afirmar.igual(7, [7, 8].primeiro())
+    })
+
+    teste("asserção", funcao() {
+        var idade = 20
+        asserção idade >= 18
+        asserção(idade >= 18, "precisa ser adulto")
+        var mensagem = ""
+        tente { asserção(idade < 18, "precisa ser menor") } pegue (erro) { mensagem = erro.mensagem }
+        afirmar.igual("precisa ser menor", mensagem)
+        tente { assercao idade > 100 } pegue (erro) { mensagem = erro.mensagem }
+        afirmar.igual("A asserção falhou.", mensagem)
+    })
+})

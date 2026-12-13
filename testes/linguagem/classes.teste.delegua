@@ -1,0 +1,82 @@
+// Classes: propriedades, construtor, métodos, isto, herança, super, encadeamento,
+// propriedade que guarda uma função e igualdade por referência.
+importar { grupo, teste, afirmar } de "testes"
+
+classe Animal {
+    nome: texto
+    patas: inteiro
+
+    construtor(nome: texto) {
+        isto.nome = nome
+        isto.patas = 4
+    }
+
+    falar(): texto {
+        retorna isto.nome + " faz som"
+    }
+
+    descrever(): texto {
+        retorna isto.falar() + " e tem " + texto(isto.patas) + " patas"
+    }
+}
+
+classe Cachorro herda Animal {
+    raca: texto
+
+    construtor(nome: texto, raca: texto) {
+        super(nome)
+        isto.raca = raca
+    }
+
+    falar(): texto {
+        retorna super.falar() + " e late"
+    }
+}
+
+classe Resposta {
+    statusHttp: qualquer
+    mensagem: qualquer
+
+    status(codigo) {
+        isto.statusHttp = codigo
+        retorna isto
+    }
+
+    enviar(mensagem) {
+        isto.mensagem = mensagem
+        retorna isto
+    }
+}
+
+classe ComFuncao {
+    acao: qualquer
+}
+
+grupo("classes", funcao() {
+    teste("herança, super e propriedades", funcao() {
+        var rex = Cachorro("Rex", "vira-lata")
+        afirmar.igual("Rex faz som e late e tem 4 patas", rex.descrever())
+        afirmar.igual("Rex", rex.nome)
+        afirmar.igual("vira-lata", rex.raca)
+        afirmar.igual(4, rex.patas)
+        afirmar.igual("Cachorro", tipo de rex)
+        rex.patas = 3
+        afirmar.igual("Rex faz som e late e tem 3 patas", rex.descrever())
+        afirmar.igual("<[ Cachorro métodos=[construtor, falar] propriedades=[nome, patas, raca] ]>", texto(rex))
+    })
+
+    teste("encadeamento e igualdade por referência", funcao() {
+        var resposta = Resposta()
+        resposta.status(201).enviar("criado")
+        afirmar.igual(201, resposta.statusHttp)
+        afirmar.igual("criado", resposta.mensagem)
+        afirmar.verdadeiro(resposta.status(200) == resposta)
+        afirmar.falso(Resposta() == resposta)
+    })
+
+    teste("propriedade que guarda uma função", funcao() {
+        var objeto = ComFuncao()
+        objeto.acao = funcao(x) { retorna x + 1 }
+        afirmar.igual(42, objeto.acao(41))
+    })
+})

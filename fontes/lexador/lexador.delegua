@@ -14,6 +14,9 @@ classe Lexador {
     inicioSimbolo: inteiro
     atual: inteiro
     linha: inteiro
+    // Posição do primeiro caractere da linha atual e coluna (a partir de 1) do símbolo atual.
+    inicioLinha: inteiro
+    colunaSimbolo: inteiro
     codigo: texto
     hashArquivo: inteiro
     tipos: TiposSimbolos
@@ -27,6 +30,8 @@ classe Lexador {
         isto.inicioSimbolo = 0
         isto.atual = 0
         isto.linha = 0
+        isto.inicioLinha = 0
+        isto.colunaSimbolo = 1
         isto.codigo = ""
         isto.hashArquivo = -1
     }
@@ -87,6 +92,7 @@ classe Lexador {
     avancar(): vazio {
         se nao isto.eFinalDoCodigo() e isto.codigo[isto.atual] == "\n" {
             isto.linha = isto.linha + 1
+            isto.inicioLinha = isto.atual + 1
         }
         isto.atual = isto.atual + 1
     }
@@ -98,6 +104,7 @@ classe Lexador {
             lexemaFinal = trecho
         }
         var novoSimbolo: Simbolo = Simbolo(lexemaFinal, tipoSimbolo, isto.linha + 1, isto.hashArquivo)
+        novoSimbolo.coluna = isto.colunaSimbolo
         isto.simbolos.adicionar(novoSimbolo)
     }
 
@@ -111,6 +118,7 @@ classe Lexador {
     }
 
     comentarioMultilinha(): nulo {
+        var linhaInicio: inteiro = isto.linha
         enquanto nao isto.eFinalDoCodigo() {
             isto.avancar()
             se isto.simboloAtual() == "*" e isto.proximoSimbolo() == "/" {
@@ -119,7 +127,8 @@ classe Lexador {
                 retorna
             }
         }
-        var novoErro: ErroLexador = ErroLexador("Comentário de múltiplas linhas não finalizado.", isto.linha + 1)
+        var novoErro: ErroLexador = ErroLexador("Comentário de múltiplas linhas não finalizado.", linhaInicio + 1)
+        novoErro.coluna = isto.colunaSimbolo
         isto.erros.adicionar(novoErro)
     }
 
@@ -133,7 +142,8 @@ classe Lexador {
                 isto.avancar()
                 // Direto, sem adicionarSimbolo: lá um lexema vazio é trocado pelo trecho do
                 // código, o que faria de "" um texto com as duas aspas.
-                var simboloTexto: Simbolo = Simbolo(valor, isto.tipos.TEXTO, isto.linha + 1, isto.hashArquivo)
+                var simboloTexto: Simbolo = Simbolo(valor, isto.tipos.TEXTO, linhaInicio + 1, isto.hashArquivo)
+                simboloTexto.coluna = isto.colunaSimbolo
                 isto.simbolos.adicionar(simboloTexto)
                 retorna
             }
@@ -177,6 +187,7 @@ classe Lexador {
         }
 
         var novoErro: ErroLexador = ErroLexador("Texto não finalizado.", linhaInicio + 1)
+        novoErro.coluna = isto.colunaSimbolo
         isto.erros.adicionar(novoErro)
     }
 
@@ -305,6 +316,7 @@ classe Lexador {
                         isto.adicionarSimbolo(isto.tipos.RETICENCIAS, "...")
                     } senão {
                         var novoErro: ErroLexador = ErroLexador("Esperado ou apenas um ponto, ou três pontos em sequência.", isto.linha + 1)
+                        novoErro.coluna = isto.colunaSimbolo
                         isto.erros.adicionar(novoErro)
                         isto.adicionarSimbolo(isto.tipos.PONTO, ".")
                     }
@@ -457,6 +469,7 @@ classe Lexador {
                     isto.identificarPalavraChave()
                 } senão {
                     var novoErro: ErroLexador = ErroLexador("Caractere inesperado: ${caractere}", isto.linha + 1)
+                    novoErro.coluna = isto.colunaSimbolo
                     isto.erros.adicionar(novoErro)
                     isto.avancar()
                 }
@@ -469,11 +482,14 @@ classe Lexador {
         isto.inicioSimbolo = 0
         isto.atual = 0
         isto.linha = 0
+        isto.inicioLinha = 0
+        isto.colunaSimbolo = 1
         isto.codigo = codigoFonte
         isto.hashArquivo = hashArquivo
 
         enquanto !isto.eFinalDoCodigo() {
             isto.inicioSimbolo = isto.atual
+            isto.colunaSimbolo = isto.atual - isto.inicioLinha + 1
             isto.analisarToken()
         }
 

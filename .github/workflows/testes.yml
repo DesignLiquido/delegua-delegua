@@ -1,0 +1,109 @@
+name: Testes
+
+# Executa os testes (`*.teste.delegua`, pacote `testes` do repositório testes-delegua) com um
+# executável `deldel` compilado pelo fluxo `Binários` (artefato `binarios`), no seu sistema.
+#
+#   testes/linguagem/  a linguagem como o deldel a interpreta: valores, erros, módulos, nativos
+#   testes/deldel/     o próprio interpretador: posições de lexador e avaliador sintático,
+#                      linha dos erros de execução e o formato em que o executável os informa
+#
+# Estágio-0: o deldel compilado executa todos os testes.
+# Estágio-1: o deldel executa o próprio código-fonte (fontes/execucao.delegua), que executa cada
+# teste de testes/linguagem. Os de testes/deldel ficam de fora: lá o interpretador auto-hospedado
+# já roda dentro do deldel, e um nível a mais é lento demais.
+on:
+  workflow_call:
+    inputs:
+      alvo:
+        description: 'Alvo do executável (binarios/deldel-<alvo>)'
+        type: string
+        required: true
+      sistema:
+        description: 'Executor do GitHub Actions'
+        type: string
+        required: true
+      versao:
+        description: 'Versão esperada em `deldel --versao`'
+        type: string
+        required: true
+      ref:
+        description: 'Branch, tag ou commit testado'
+        type: string
+        required: false
+        default: ''
+      estagio1:
+        description: 'Executar também o Estágio-1'
+        type: boolean
+        required: false
+        default: true
+      opcional:
+        description: 'Falhas não reprovam o fluxo'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes ${{ inputs.alvo }}
+    runs-on: ${{ inputs.sistema }}
+    timeout-minutes: 20
+    continue-on-error: ${{ inputs.opcional }}
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      # Pacote `testes`, usado por `deldel testar`; procurado em pacotes/llvm/testes.
+      - uses: actions/checkout@v4
+        with:
+          repository: DesignLiquido/testes-delegua
+          path: pacotes/llvm/testes
+
+      # O executor chama o interpretador a partir do diretório de cada teste: o caminho tem de
+      # ser absoluto (no Windows, com letra de unidade).
+      - name: Versão
+        run: |
+          programa="binarios/deldel-${{ inputs.alvo }}"
+          [ "$RUNNER_OS" = Windows ] && programa="$programa.exe"
+          chmod +x "$programa"
+          if [ "$RUNNER_OS" = Windows ]; then
+            deldel="$(cygpath -w "$PWD/$programa")"
+          else
+            deldel="$PWD/$programa"
+          fi
+          echo "DELDEL=$deldel" >> "$GITHUB_ENV"
+          obtida="$("$deldel" --versao | tr -d '\r')"
+          echo "$obtida"
+          [ "$obtida" = "deldel ${{ inputs.versao }}" ]
+
+      - name: Estágio-0
+        run: '"$DELDEL" testar testes --interpretador "$DELDEL" < /dev/null'
+
+      # O executor recebe um único programa como interpretador: um script que chama o deldel com
+      # fontes/execucao.delegua e o programa a executar.
+      - name: Estágio-1
+        if: inputs.estagio1
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            interpretador="$RUNNER_TEMP\\estagio-1.cmd"
+            printf '@"%s" "%s" %%*\r\n' "$DELDEL" "$(cygpath -w "$PWD/fontes/execucao.delegua")" > "$interpretador"
+          else
+            interpretador="$RUNNER_TEMP/estagio-1.sh"
+            printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$DELDEL" "$PWD/fontes/execucao.delegua" > "$interpretador"
+            chmod +x "$interpretador"
+          fi
+          cat "$interpretador"
+          "$DELDEL" testar testes/linguagem --interpretador "$interpretador" < /dev/null

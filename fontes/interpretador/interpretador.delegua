@@ -79,7 +79,6 @@ classe Interpretador {
         isto.pilha.definirVariavel("concatenar", isto.criarValor("nativa", "concatenar"))
         isto.pilha.definirVariavel("texto", isto.criarValor("nativa", "texto"))
         isto.pilha.definirVariavel("numero", isto.criarValor("nativa", "numero"))
-        isto.pilha.definirVariavel("tipo", isto.criarValor("nativa", "tipo"))
         isto.pilha.definirVariavel("inteiro", isto.criarValor("nativa", "inteiro"))
         isto.pilha.definirVariavel("leia", isto.criarValor("nativa", "leia"))
         isto.pilha.definirVariavel("tamanho", isto.criarValor("nativa", "tamanho"))
@@ -261,7 +260,7 @@ classe Interpretador {
             retorna "-Infinity"
         }
         se n > -1000000000000000 e n < 1000000000000000 {
-            var inteiroLongo: longo = n
+            var inteiroLongo: longo = longo(n)
             var deVolta: número = inteiroLongo
             se deVolta == n {
                 retorna texto(inteiroLongo)
@@ -341,7 +340,7 @@ classe Interpretador {
 
     paraInteiro(v: dicionário): inteiro {
         var n: número = isto.paraNumero(v)
-        var i: inteiro = n
+        var i: inteiro = inteiro(n)
         retorna i
     }
 
@@ -425,9 +424,6 @@ classe Interpretador {
         se nome == "numero" {
             retorna isto.criarValor("numero", isto.paraNumero(args[0]))
         }
-        se nome == "tipo" {
-            retorna isto.criarValor("texto", isto.nomeTipo(args[0]))
-        }
         se nome == "inteiro" {
             var iNum: número = isto.truncarNumero(args[0])
             retorna isto.criarValor("numero", iNum)
@@ -470,10 +466,15 @@ classe Interpretador {
             retorna isto.chamarMetodo(args[0], "tamanho", [])
         }
         se nome == "leia" {
+            var lido: texto = nulo
             se args.tamanho() > 0 {
-                retorna isto.criarValor("texto", leia(isto.paraTextoExibicao(args[0])))
+                lido = leia(isto.paraTextoExibicao(args[0]))
+            } senao {
+                lido = leia()
             }
-            retorna isto.criarValor("texto", leia())
+            // Fim da entrada: o hospedeiro devolve nulo.
+            se lido == nulo { retorna isto.criarNulo() }
+            retorna isto.criarValor("texto", lido)
         }
         falhar("Função nativa não encontrada: " + nome)
         retorna nulo
@@ -1488,13 +1489,13 @@ classe Interpretador {
 
     paraLongo(v: dicionário): longo {
         var n: número = isto.paraNumero(v)
-        var l: longo = n
+        var l: longo = longo(n)
         retorna l
     }
 
     // Maior inteiro <= n.
     piso(n: número): número {
-        var truncado: longo = n
+        var truncado: longo = longo(n)
         var resultado: número = truncado
         se resultado > n { resultado = resultado - 1 }
         retorna resultado
@@ -1592,7 +1593,7 @@ classe Interpretador {
                     } senao se especificador == "f" {
                         resultado = resultado + isto.formatarFixo(isto.paraNumero(argumento), casas)
                     } senao {
-                        var inteiroArgumento: longo = isto.paraNumero(argumento)
+                        var inteiroArgumento: longo = longo(isto.paraNumero(argumento))
                         resultado = resultado + texto(inteiroArgumento)
                     }
                 } senao {
@@ -2055,7 +2056,7 @@ classe Interpretador {
             var separador: texto = caminhoAbsoluto[base.tamanho()]
             se prefixo == base e (separador == "/" ou separador == "\\") {
                 var relativo: texto = caminhoAbsoluto.subtexto(base.tamanho() + 1, caminhoAbsoluto.tamanho())
-                retorna relativo.substituir("\\", "/")
+                retorna relativo.dividir("\\").juntar("/")
             }
         }
         retorna caminhoAbsoluto
@@ -2190,15 +2191,17 @@ classe Interpretador {
         var retornoLexador: RetornoLexador = lexador.mapear(codigo, 0)
         se retornoLexador.erros.tamanho() > 0 {
             var erroLexador: ErroLexador = retornoLexador.erros[0]
-            var linhaLexador: inteiro = erroLexador.linha
-            falhar("Erro léxico em " + exibicao + ":" + texto(linhaLexador) + ": " + erroLexador.mensagem)
+            var linhaLexador: inteiro = inteiro(erroLexador.linha)
+            var colunaLexador: inteiro = inteiro(erroLexador.coluna)
+            falhar("Erro léxico em " + exibicao + ":" + texto(linhaLexador) + ":" + texto(colunaLexador) + ": " + erroLexador.mensagem)
         }
         var avaliador: AvaliadorSintatico = AvaliadorSintatico()
         var retornoAvaliador: RetornoAvaliadorSintatico = avaliador.analisar(retornoLexador.simbolos)
         se retornoAvaliador.errosDetalhados.tamanho() > 0 {
             var erroSintatico: ErroAvaliadorSintatico = retornoAvaliador.errosDetalhados[0]
-            var linhaSintatico: inteiro = erroSintatico.simbolo.linha
-            falhar("Erro de sintaxe em " + exibicao + ":" + texto(linhaSintatico) + ": " + erroSintatico.mensagem)
+            var linhaSintatico: inteiro = inteiro(erroSintatico.simbolo.linha)
+            var colunaSintatico: inteiro = inteiro(erroSintatico.simbolo.coluna)
+            falhar("Erro de sintaxe em " + exibicao + ":" + texto(linhaSintatico) + ":" + texto(colunaSintatico) + ": " + erroSintatico.mensagem)
         }
 
         // Registrado antes de executar, para que importações circulares recebam o
@@ -2613,7 +2616,7 @@ classe Interpretador {
         se tipoOp == "MULTIPLICACAO" { retorna isto.criarValor("numero", a * b) }
         se tipoOp == "DIVISAO" { retorna isto.criarValor("numero", a / b) }
         se tipoOp == "DIVISAO_INTEIRA" {
-            var quociente: inteiro = a / b
+            var quociente: inteiro = inteiro(a / b)
             var quocienteNum: número = quociente
             retorna isto.criarValor("numero", quocienteNum)
         }
