@@ -7,8 +7,8 @@
 //     deldel testar [diretorio] [--interpretador comando]
 //     deldel --versao
 //
-// Erros vão para a saída de erro, no formato `[CODIGO] arquivo:linha mensagem`
-// (ver docs/formato-erros.md), e o programa termina com código 1.
+// Erros vão para a saída de erro, no formato `[CODIGO] arquivo:linha:coluna mensagem`, seguido
+// da linha do código e de um marcador sob a coluna, e o programa termina com código 1.
 importar { Lexador } de "./lexador/lexador.delegua"
 importar { RetornoLexador } de "./lexador/retorno-lexador.delegua"
 importar { ErroLexador } de "./lexador/erro-lexador.delegua"
@@ -16,14 +16,18 @@ importar { AvaliadorSintatico } de "./avaliador-sintatico/avaliador-sintatico.de
 importar { RetornoAvaliadorSintatico } de "./avaliador-sintatico/retorno-avaliador-sintatico.delegua"
 importar { ErroAvaliadorSintatico } de "./avaliador-sintatico/erro-avaliador-sintatico.delegua"
 importar { Interpretador } de "./interpretador/interpretador.delegua"
+importar { linhaDoTexto, formatarErro, mensagemSintatica } de "./erros.delegua"
 
 var arq = importar("arquivos")
 var arg = importar("argumentos")
 var proc = importar("processo")
 
-funcao informarErro(codigo: texto, arquivo: texto, linha: número, mensagem: texto) {
-    var linhaInteira: inteiro = linha
-    proc.escreverErro("[" + codigo + "] " + arquivo + ":" + texto(linhaInteira) + " " + mensagem)
+// Erro no formato de `erros.delegua`, com a linha do código lida do arquivo.
+funcao informarErro(codigo: texto, arquivo: texto, linha: número, coluna: número, mensagem: texto) {
+    var conteudo: texto = ""
+    se arq.eArquivo(arquivo) { conteudo = arq.lerTexto(arquivo) }
+    var textoLinha: texto = linhaDoTexto(conteudo, inteiro(linha))
+    proc.escreverErro(formatarErro(codigo, arquivo, linha, coluna, mensagem, textoLinha))
 }
 
 funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrigem: texto, exibirResultado: lógico): lógico {
@@ -33,7 +37,7 @@ funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrig
         var i: inteiro = 0
         enquanto i < retornoLexador.erros.tamanho() {
             var erroLexador: ErroLexador = retornoLexador.erros[i]
-            informarErro("E_LEXADOR", nomeOrigem, erroLexador.linha, erroLexador.mensagem)
+            informarErro("E_LEXADOR", nomeOrigem, erroLexador.linha, erroLexador.coluna, erroLexador.mensagem)
             i = i + 1
         }
         retorna falso
@@ -45,12 +49,8 @@ funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrig
         var j: inteiro = 0
         enquanto j < retornoAvaliadorSintatico.errosDetalhados.tamanho() {
             var erroSintatico: ErroAvaliadorSintatico = retornoAvaliadorSintatico.errosDetalhados[j]
-            var mensagemSintatica: texto = erroSintatico.mensagem
-            var lexemaErro: texto = erroSintatico.simbolo.lexema
-            se lexemaErro != "" e nao mensagemSintatica.inclui("'" + lexemaErro + "'") {
-                mensagemSintatica = mensagemSintatica + " (em '" + lexemaErro + "')"
-            }
-            informarErro("E_SINTATICO", nomeOrigem, erroSintatico.simbolo.linha, mensagemSintatica)
+            informarErro("E_SINTATICO", nomeOrigem, erroSintatico.simbolo.linha, erroSintatico.simbolo.coluna,
+                mensagemSintatica(erroSintatico.mensagem, erroSintatico.simbolo.lexema))
             j = j + 1
         }
         retorna falso
@@ -65,7 +65,7 @@ funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrig
             }
         }
     } pegue (erroExecucao) {
-        informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, erroExecucao.mensagem)
+        informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, 0, erroExecucao.mensagem)
         retorna falso
     }
 

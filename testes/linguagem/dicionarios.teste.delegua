@@ -1,0 +1,52 @@
+// Dicionários: literais, índice, atribuição, ordem de inserção e primitivas.
+importar { grupo, teste, afirmar } de "testes"
+
+grupo("dicionários", funcao() {
+    teste("literal, índice, chaves e valores", funcao() {
+        var d = {"a": 1, "b": "t", "c": [1, 2], 3: falso}
+        afirmar.igual("{\"a\":1,\"b\":\"t\",\"c\":[1,2],\"3\":falso}", texto(d))
+        afirmar.igual(4, d.tamanho())
+        afirmar.igual(1, d["a"])
+        afirmar.igual("t", d["b"])
+        afirmar.igual(falso, d[3])
+        afirmar.nulo(d["inexistente"])
+        afirmar.igual("['a', 'b', 'c', '3']", texto(d.chaves()))
+        afirmar.igual("[1, 't', [1, 2], falso]", texto(d.valores()))
+        afirmar.verdadeiro(d.contem("a"))
+        afirmar.falso(d.contem("z"))
+    })
+
+    teste("atribuição aninhada", funcao() {
+        var d = {}
+        d["novo"] = {}
+        d["novo"]["interno"] = [9]
+        d["novo"]["interno"][0] = 8
+        afirmar.igual("{\"interno\":[8]}", texto(d["novo"]))
+    })
+
+    teste("referência compartilhada e remover", funcao() {
+        var d = {"a": 1, "b": "t", "c": 2}
+        var mesmo = d
+        mesmo["a"] = 100
+        afirmar.igual(100, d["a"])
+        afirmar.verdadeiro(d.remover("b"))
+        afirmar.falso(d.remover("b"))
+        afirmar.igual("['a', 'c']", texto(d.chaves()))
+    })
+
+    teste("contagem de palavras", funcao() {
+        var contagem = {}
+        var palavras = "um dois um tres um".dividir(" ")
+        var i = 0
+        enquanto i < palavras.tamanho() {
+            var palavra = palavras[i]
+            se contagem.contem(palavra) {
+                contagem[palavra] += 1
+            } senao {
+                contagem[palavra] = 1
+            }
+            i += 1
+        }
+        afirmar.igual("{\"um\":3,\"dois\":1,\"tres\":1}", texto(contagem))
+    })
+})

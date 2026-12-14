@@ -1,0 +1,135 @@
+// tente / pegue / finalmente / falhar: erros de execução e de `falhar`, objetos lançados,
+// erros vindos de funções e módulos, relançamento e estado restaurado depois do erro.
+importar { grupo, teste, afirmar } de "testes"
+importar { dividirLista } de "./modulos/falha.delegua"
+
+var registro = []
+
+funcao profunda(n) {
+    se n == 0 { falhar "no fundo" }
+    retorna profunda(n - 1)
+}
+
+classe ErroValidacao {
+    mensagem: texto
+    campo: texto
+    construtor(campo) {
+        isto.campo = campo
+        isto.mensagem = "Campo inválido: " + campo
+    }
+}
+
+funcao relancar() {
+    tente {
+        falhar "interno"
+    } finalmente {
+        registro.adicionar("finalmente sem pegue")
+    }
+}
+
+funcao comRetorno() {
+    tente {
+        retorna "do tente"
+    } finalmente {
+        registro.adicionar("finalmente com retorno")
+    }
+}
+
+grupo("exceções", funcao() {
+    teste("falhar com texto vira Excecao", funcao() {
+        tente {
+            falhar "ruim"
+        } pegue (erro) {
+            afirmar.igual("ruim", texto(erro))
+            afirmar.igual("ruim", erro.mensagem)
+            afirmar.igual("objeto", tipo de erro)
+        }
+    })
+
+    teste("erro de execução capturado e finalmente", funcao() {
+        registro = []
+        tente {
+            var v = [1]
+            registro.adicionar(v[3])
+        } pegue (erro) {
+            registro.adicionar("capturado: " + erro.mensagem)
+        } finalmente {
+            registro.adicionar("finalmente 1")
+        }
+        afirmar.igual("['capturado: Índice 3 fora do vetor de tamanho 1.', 'finalmente 1']", texto(registro))
+    })
+
+    teste("pegue sem variável", funcao() {
+        var capturado = falso
+        tente {
+            falhar "sem nome"
+        } pegue {
+            capturado = verdadeiro
+        }
+        afirmar.verdadeiro(capturado)
+    })
+
+    teste("erro vindo de chamadas recursivas", funcao() {
+        var depois = "antes"
+        tente {
+            profunda(5)
+        } pegue (erro) {
+            depois = "capturado: " + erro.mensagem
+        }
+        afirmar.igual("capturado: no fundo", depois)
+    })
+
+    teste("erro vindo de um módulo", funcao() {
+        var mensagem = ""
+        tente {
+            dividirLista([1])
+        } pegue (erro) {
+            mensagem = erro.mensagem
+        }
+        afirmar.igual("Índice 10 fora do vetor de tamanho 1.", mensagem)
+    })
+
+    teste("objeto lançado chega como está", funcao() {
+        tente {
+            falhar ErroValidacao("email")
+        } pegue (erro) {
+            afirmar.igual("email", erro.campo)
+            afirmar.igual("Campo inválido: email", erro.mensagem)
+            afirmar.igual("ErroValidacao", tipo de erro)
+        }
+    })
+
+    teste("finalmente sem pegue relança", funcao() {
+        registro = []
+        var mensagem = ""
+        tente {
+            relancar()
+        } pegue (erro) {
+            mensagem = erro.mensagem
+        }
+        afirmar.igual("interno", mensagem)
+        afirmar.igual("['finalmente sem pegue']", texto(registro))
+    })
+
+    teste("finalmente roda antes do retorno", funcao() {
+        registro = []
+        afirmar.igual("do tente", comRetorno())
+        afirmar.igual("['finalmente com retorno']", texto(registro))
+    })
+
+    teste("falhar dentro de pegue", funcao() {
+        var mensagem = ""
+        tente {
+            tente {
+                falhar "primeiro"
+            } pegue (erro) {
+                falhar "segundo, depois de " + erro.mensagem
+            }
+        } pegue (erro) {
+            mensagem = erro.mensagem
+        }
+        afirmar.igual("segundo, depois de primeiro", mensagem)
+        var aindaFunciona = [1, 2, 3]
+        afirmar.igual(3, aindaFunciona.tamanho())
+    })
+})

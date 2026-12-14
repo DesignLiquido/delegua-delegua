@@ -459,7 +459,7 @@ classe AvaliadorSintatico {
         retorna noIncremento
     }
 
-    // `tipo de expressao`. `tipo(x)` continua sendo a chamada da nativa `tipo`.
+    // `tipo de expressao`.
     eTipoDe(): lógico {
         se nao isto.verificarTipoSimboloAtual(isto.tipos.TIPO) { retorna falso }
         se isto.atual + 1 >= isto.simbolos.tamanho() { retorna falso }
@@ -732,6 +732,7 @@ classe AvaliadorSintatico {
 
             var lexemaBinario: texto = operadorComposto.lexema.subtexto(0, operadorComposto.lexema.tamanho() - 1)
             var simboloBinario: Simbolo = Simbolo(lexemaBinario, tipoBinario, operadorComposto.linha, operadorComposto.hashArquivo)
+            simboloBinario.coluna = operadorComposto.coluna
             var noOperacao: Construto = Construto("Binario")
             noOperacao.linha = operadorComposto.linha
             noOperacao.esquerda = expressao
@@ -1107,6 +1108,7 @@ classe AvaliadorSintatico {
     analisarFuncaoAnonima(): Construto {
         var simboloFuncao: Simbolo = isto.simboloAnterior()
         var nomeAnonimo: Simbolo = Simbolo("", isto.tipos.IDENTIFICADOR, simboloFuncao.linha, simboloFuncao.hashArquivo)
+        nomeAnonimo.coluna = simboloFuncao.coluna
         var declaracao: Declaracao = isto.analisarRestoFuncao(nomeAnonimo, falso)
         se declaracao == nulo {
             retorna nulo
@@ -1149,6 +1151,7 @@ classe AvaliadorSintatico {
             } senao se isto.verificarSeSimboloAtualEIgualA(isto.tipos.OPERADOR) {
                 var simboloDoOperador: Simbolo = isto.avancarEDevolverAnterior()
                 var nomeOperador: Simbolo = Simbolo("operador" + simboloDoOperador.lexema, isto.tipos.IDENTIFICADOR, simboloDoOperador.linha, simboloDoOperador.hashArquivo)
+                nomeOperador.coluna = simboloDoOperador.coluna
                 var metodoOperador: Declaracao = isto.analisarRestoFuncao(nomeOperador, falso)
                 se metodoOperador == nulo { retorna falso }
                 metodos.adicionar(metodoOperador)

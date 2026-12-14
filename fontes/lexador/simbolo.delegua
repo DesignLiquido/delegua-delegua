@@ -6,12 +6,15 @@ classe Simbolo {
     lexema: texto
     _tipo: texto
     linha: número
+    // Coluna (contada em caracteres, a partir de 1) do início do símbolo; 0 se desconhecida.
+    coluna: número
     hashArquivo: longo
 
     construtor(lexema: texto, _tipo: texto, linha: número, hashArquivo: longo) {
         isto.lexema = lexema
         isto._tipo = _tipo
         isto.linha = linha
+        isto.coluna = 0
         isto.hashArquivo = hashArquivo
     }
 

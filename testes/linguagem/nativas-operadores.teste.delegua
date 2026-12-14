@@ -1,0 +1,190 @@
+// Funções nativas de coleções, métodos de vetor/número/dicionário, tuplas, operadores
+// (bits, em, ternário, ?:, potência), formatação com % e fazer...enquanto.
+importar { grupo, teste, afirmar } de "testes"
+
+var par = funcao(x) { retorna x % 2 == 0 }
+var dobro = funcao(x) { retorna x * 2 }
+
+grupo("nativas de coleções", funcao() {
+    teste("algum, todos, encontrar e afins", funcao() {
+        var v = [3, 1, 2]
+        afirmar.verdadeiro(algum(v, par))
+        afirmar.falso(todos(v, par))
+        afirmar.falso(todosEmCondicao(v, par))
+        afirmar.igual(2, encontrar(v, par))
+        afirmar.igual(2, encontrarIndice(v, par))
+        afirmar.igual(4, encontrarUltimo([2, 4, 1], par))
+        afirmar.igual(1, encontrarUltimoIndice([2, 4, 1], par))
+        afirmar.nulo(encontrar(v, funcao(x) { retorna x > 9 }))
+        afirmar.igual(2, primeiroEmCondicao(v, par))
+    })
+
+    teste("filtrarPor, mapear, reduzir e ordenar", funcao() {
+        var v = [3, 1, 2]
+        afirmar.igual("[2]", texto(filtrarPor(v, par)))
+        afirmar.igual("[6, 2, 4]", texto(mapear(v, dobro)))
+        afirmar.igual(16, reduzir(v, funcao(a, x) { retorna a + x }, 10))
+        afirmar.igual("[1, 2, 3]", texto(ordenar([3, 1, 2])))
+        afirmar.igual("['a', 'b']", texto(ordenar(["b", "a"])))
+        afirmar.igual("[3, 2, 1]", texto(ordenar([3, 1, 2], funcao(a, b) { retorna b - a })))
+    })
+
+    teste("somar, maximo, minimo, tamanho e incluido", funcao() {
+        var v = [3, 1, 2]
+        afirmar.igual(6, somar(v))
+        afirmar.igual(3, maximo(v))
+        afirmar.igual(1, minimo(v))
+        afirmar.igual(3, tamanho(v))
+        afirmar.verdadeiro(incluido(v, 2))
+        afirmar.falso(incluido(v, 9))
+    })
+
+    teste("clonar é profundo", funcao() {
+        var w = [1, [2]]
+        var c = clonar(w)
+        c[1][0] = 9
+        afirmar.igual("[1, [2]]", texto(w))
+        afirmar.igual("[1, [9]]", texto(c))
+    })
+
+    teste("intervalo e paraCada", funcao() {
+        afirmar.igual("[1, 2, 3]", texto(intervalo(1, 4)))
+        afirmar.igual("[0, 1, 2]", texto(intervalo(3)))
+        var soma = 0
+        paraCada([3, 1, 2], funcao(x) { soma += x })
+        afirmar.igual(6, soma)
+    })
+
+    teste("conversões", funcao() {
+        afirmar.igual(2, real(2))
+        afirmar.igual(3, longo(3.7))
+        afirmar.igual(3, inteiro(3.7))
+        afirmar.igual("2", texto(2.0))
+        afirmar.igual(2.5, numero("2.5"))
+        afirmar.igual("(1, 2)", texto(tupla([1, 2])))
+        afirmar.igual("[1, 2]", texto(vetor((1, 2))))
+    })
+
+    teste("arredondar e aleatorioEntre", funcao() {
+        afirmar.igual(2.57, arredondar(2.567, 2))
+        afirmar.igual(3, arredondar(2.5, 0))
+        afirmar.igual(1, aleatorioEntre(1, 1))
+    })
+})
+
+grupo("métodos de vetor, número e dicionário", funcao() {
+    teste("concatenar, inverter, ordenar, somar e paraTupla", funcao() {
+        afirmar.igual("[1, 2, 3, 4]", texto([1, 2].concatenar([3], [4])))
+        afirmar.igual("[3, 2, 1]", texto([1, 2, 3].inverter()))
+        afirmar.igual("[1, 3]", texto([3, 1].ordenar()))
+        afirmar.igual(6, [1, 2, 3].somar())
+        afirmar.igual("(1, 2)", texto([1, 2].paraTupla()))
+    })
+
+    teste("encaixar", funcao() {
+        var ee = [1, 2, 3, 4]
+        afirmar.igual("[2, 3]", texto(ee.encaixar(1, 2)))
+        afirmar.igual("[1, 4]", texto(ee))
+        var f = [1, 2, 3, 4]
+        afirmar.igual("[2]", texto(f.encaixar(1, 1, 9, 8)))
+        afirmar.igual("[1, 9, 8, 3, 4]", texto(f))
+    })
+
+    teste("remover", funcao() {
+        var r = [1, 2, 1]
+        afirmar.igual("[2, 1]", texto(r.remover(1)))
+        afirmar.igual("[2, 1]", texto(r))
+    })
+
+    teste("filtrarPor, mapear e ordenar com função", funcao() {
+        afirmar.igual("[2]", texto([1, 2, 3].filtrarPor(par)))
+        afirmar.igual("[2, 4]", texto([1, 2].mapear(dobro)))
+        afirmar.igual("[1, 2]", texto([2, 1].ordenar(funcao(a, b) { retorna a - b })))
+    })
+
+    teste("inverter devolve outro vetor; ordenar muda o próprio", funcao() {
+        var l = [3, 1, 2]
+        var r = l.inverter()
+        afirmar.igual("[2, 1, 3]", texto(l))
+        afirmar.igual("[2, 1, 3]", texto(r))
+        var o = [3, 1, 2]
+        o.ordenar()
+        afirmar.igual("[1, 2, 3]", texto(o))
+    })
+
+    teste("métodos de número", funcao() {
+        afirmar.igual(3, (-3).absoluto())
+        afirmar.igual(2, 2.7.arredondarParaBaixo())
+        afirmar.igual(3, 2.1.arredondarParaCima())
+    })
+
+    teste("métodos de dicionário", funcao() {
+        var d = {"a": 1}
+        afirmar.igual("{\"a\":1,\"b\":2}", texto(d.mesclar({"b": 2})))
+        afirmar.igual("{\"a\":1}", texto(d))
+        afirmar.igual("{\"a\":1,\"c\":3}", texto(d.concatenar({"c": 3})))
+        afirmar.igual("[(\"a\", 1)]", texto(d.itens()))
+        afirmar.igual(1, d.obter("a"))
+        afirmar.nulo(d.obter("z"))
+    })
+})
+
+grupo("operadores", funcao() {
+    teste("formatação com %", funcao() {
+        afirmar.igual("x=3", "%s=%d" % ["x", 3])
+        afirmar.igual("3.14", "%.2f" % 3.14159)
+        afirmar.igual("só", "%s" % "só")
+        afirmar.igual("100%", "100%%" % [])
+    })
+
+    teste("tuplas", funcao() {
+        var tu = (1, 2, 3)
+        afirmar.igual("(1, 2, 3)", texto(tu))
+        afirmar.igual(1, tu[0])
+    })
+
+    teste("bits", funcao() {
+        afirmar.igual(2, 6 & 3)
+        afirmar.igual(7, 6 | 3)
+        afirmar.igual(5, 6 ^ 3)
+        afirmar.igual(-6, ~5)
+        afirmar.igual(16, 1 << 4)
+        afirmar.igual(8, 32 >> 2)
+    })
+
+    teste("em e contem", funcao() {
+        afirmar.verdadeiro(2 em [1, 2])
+        afirmar.verdadeiro("b" em "abc")
+        afirmar.verdadeiro("k" em {"k": 1})
+        afirmar.falso(5 em [1])
+        afirmar.verdadeiro([1, 2] contem 2)
+        afirmar.falso("abc" contém "z")
+    })
+
+    teste("ternário", funcao() {
+        afirmar.igual("s", verdadeiro ? "s" : "n")
+        afirmar.igual(2, falso ? 1 : 2)
+        afirmar.igual("b", 1 > 2 ? "a" : 3 > 2 ? "b" : "c")
+    })
+
+    teste("potência e + com lógico e nulo", funcao() {
+        afirmar.igual(-4, -2 ** 2)
+        afirmar.igual(512, 2 ** 3 ** 2)
+        afirmar.igual("1verdadeiro", 1 + verdadeiro)
+        afirmar.igual("anulo", "a" + nulo)
+        afirmar.igual("nuloa", nulo + "a")
+    })
+
+    teste("fazer...enquanto", funcao() {
+        var i = 0
+        fazer { i += 1 } enquanto i < 3
+        afirmar.igual(3, i)
+    })
+
+    teste("?: só troca nulo", funcao() {
+        afirmar.igual("padrao", nulo ?: "padrao")
+        afirmar.igual(0, 0 ?: "zero")
+        afirmar.igual(falso, falso ?: "f")
+        afirmar.igual("x", "x" ?: "y")
+    })
+})

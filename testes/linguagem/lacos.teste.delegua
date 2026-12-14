@@ -1,0 +1,87 @@
+// Laços: para cada (vetor, texto, dicionário, {chave, valor}), para com e sem parênteses,
+// continua, sustar, ++ e --, e retorna de dentro de laços.
+importar { grupo, teste, afirmar } de "testes"
+
+funcao primeiroMaiorQue(lista, limite) {
+    para cada n em lista {
+        se n > limite { retorna n }
+    }
+    retorna -1
+}
+
+grupo("laços", funcao() {
+    teste("para cada em vetor, texto e dicionário", funcao() {
+        var numeros = []
+        para cada x em [1, 2, 3] { numeros.adicionar(x) }
+        afirmar.igual("[1, 2, 3]", texto(numeros))
+
+        var caracteres = []
+        para cada c em "ação" { caracteres.adicionar(c) }
+        afirmar.igual("['a', 'ç', 'ã', 'o']", texto(caracteres))
+
+        var pares = []
+        para cada {chave, valor} em {"a": 1, "b": [2]} { pares.adicionar(chave + " " + texto(valor)) }
+        afirmar.igual("['a 1', 'b [2]']", texto(pares))
+
+        var chaves = ""
+        para cada chave em {"x": 1, "y": 2}.chaves() { chaves = chaves + chave }
+        afirmar.igual("xy", chaves)
+    })
+
+    teste("para com continua e sustar", funcao() {
+        var visitados = []
+        para (var i = 0; i < 5; i = i + 1) {
+            se i == 1 { continua }
+            se i == 3 { sustar }
+            visitados.adicionar(i)
+        }
+        afirmar.igual("[0, 2]", texto(visitados))
+    })
+
+    teste("para sem parênteses e ++", funcao() {
+        var visitados = []
+        para var j = 0; j < 2; j++ { visitados.adicionar(j) }
+        afirmar.igual("[0, 1]", texto(visitados))
+    })
+
+    teste("++ e -- antes e depois", funcao() {
+        var k = 10
+        var antes = k--
+        afirmar.igual(10, antes)
+        afirmar.igual(9, k)
+        afirmar.igual(10, ++k)
+        afirmar.igual(10, k)
+    })
+
+    teste("enquanto verdadeiro com continua e sustar", funcao() {
+        var soma = 0
+        enquanto verdadeiro {
+            soma += 1
+            se soma < 3 { continua }
+            sustar
+        }
+        afirmar.igual(3, soma)
+    })
+
+    teste("retorna de dentro de para cada", funcao() {
+        afirmar.igual(5, primeiroMaiorQue([1, 5, 9], 4))
+        afirmar.igual(-1, primeiroMaiorQue([1], 4))
+    })
+
+    teste("vetor que cresce durante o para cada", funcao() {
+        var lista = [1, 2]
+        para cada item em lista {
+            se lista.tamanho() < 4 { lista.adicionar(item * 10) }
+        }
+        afirmar.igual("[1, 2, 10, 20]", texto(lista))
+    })
+
+    teste("laços aninhados", funcao() {
+        var vetores = [[1, 2], [3]]
+        var total = 0
+        para cada interno em vetores {
+            para cada valorInterno em interno { total += valorInterno }
+        }
+        afirmar.igual(6, total)
+    })
+})

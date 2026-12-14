@@ -1,5 +1,0 @@
-classe estrangeira Modelo {
-    salvar()
-}
-classe U herda Modelo { }
-escreva("x")

@@ -1,0 +1,11 @@
+// Funções usadas pelos testes da linguagem.
+
+// Mensagem do erro lançado por `acao`, ou nulo se ela terminar sem erro.
+funcao mensagemDoErro(acao) {
+    tente {
+        acao()
+    } pegue (erro) {
+        retorna erro.mensagem
+    }
+    retorna nulo
+}

@@ -1,0 +1,10 @@
+// leia() no fim da entrada devolve nulo (o executor de testes roda com a entrada vazia).
+importar { grupo, teste, afirmar } de "testes"
+
+grupo("leia", funcao() {
+    teste("fim da entrada", funcao() {
+        var linha = leia("nome: ")
+        afirmar.nulo(linha)
+        afirmar.igual("nulo", tipo de linha)
+    })
+})

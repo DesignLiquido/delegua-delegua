@@ -72,7 +72,7 @@
     {
       "tipo": "classe",
       "nome": "Simbolo",
-      "documentacao": "Símbolo léxico (tipo, lexema, literal, linha, hashArquivo)."
+      "documentacao": "Símbolo léxico (tipo, lexema, linha, coluna, hashArquivo)."
     },
     {
       "tipo": "classe",

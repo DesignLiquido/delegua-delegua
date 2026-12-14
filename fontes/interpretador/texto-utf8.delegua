@@ -136,7 +136,7 @@ classe TextoUtf8 {
         var destino: texto[] = isto.maiusculasAcentuadas()
         var i: inteiro = 0
         enquanto i < origem.tamanho() {
-            resultado = resultado.substituir(origem[i], destino[i])
+            resultado = resultado.dividir(origem[i]).juntar(destino[i])
             i = i + 1
         }
         retorna resultado
@@ -148,7 +148,7 @@ classe TextoUtf8 {
         var destino: texto[] = isto.minusculasAcentuadas()
         var i: inteiro = 0
         enquanto i < origem.tamanho() {
-            resultado = resultado.substituir(origem[i], destino[i])
+            resultado = resultado.dividir(origem[i]).juntar(destino[i])
             i = i + 1
         }
         retorna resultado

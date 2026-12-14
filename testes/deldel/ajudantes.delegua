@@ -1,0 +1,44 @@
+// Executa código Delégua com as etapas do deldel (lexador → avaliador sintático → interpretador)
+// e devolve os erros no formato do executável, como `execucao.delegua` os escreveria, ou "" se
+// não houver erro. `arquivo` é o nome com que o código é informado; erros de execução em outros
+// arquivos (módulos importados) têm a linha de código lida do disco.
+importar { Lexador, AvaliadorSintatico, Interpretador } de "../../fontes/delegua.delegua"
+importar { linhaDoTexto, formatarErro, mensagemSintatica } de "../../fontes/erros.delegua"
+
+var arquivos = importar("arquivos")
+
+funcao diagnosticar(codigo, arquivo) {
+    var retornoLexador = Lexador().mapear(codigo, 0)
+    se retornoLexador.erros.tamanho() > 0 {
+        var textos = []
+        para cada erro em retornoLexador.erros {
+            textos.adicionar(formatarErro("E_LEXADOR", arquivo, erro.linha, erro.coluna, erro.mensagem, linhaDoTexto(codigo, erro.linha)))
+        }
+        retorna textos.juntar("\n")
+    }
+
+    var retornoSintatico = AvaliadorSintatico().analisar(retornoLexador.simbolos)
+    se retornoSintatico.errosDetalhados.tamanho() > 0 {
+        var textos = []
+        para cada erro em retornoSintatico.errosDetalhados {
+            var simbolo = erro.simbolo
+            textos.adicionar(formatarErro("E_SINTATICO", arquivo, simbolo.linha, simbolo.coluna,
+                mensagemSintatica(erro.mensagem, simbolo.lexema), linhaDoTexto(codigo, simbolo.linha)))
+        }
+        retorna textos.juntar("\n")
+    }
+
+    var interpretador = Interpretador()
+    interpretador.definirArquivoPrincipal(arquivo)
+    tente {
+        interpretador.interpretar(retornoSintatico.declaracoes)
+    } pegue (erro) {
+        var conteudo = codigo
+        se interpretador.arquivoAtual != arquivo {
+            conteudo = arquivos.lerTexto(interpretador.arquivoAtual)
+        }
+        retorna formatarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, 0, erro.mensagem,
+            linhaDoTexto(conteudo, interpretador.linhaAtual))
+    }
+    retorna ""
+}

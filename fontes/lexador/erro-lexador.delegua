@@ -1,10 +1,12 @@
 classe ErroLexador {
     mensagem: texto
     linha: número
+    coluna: número
 
     construtor(mensagem: texto, linha: número) {
         isto.mensagem = mensagem
         isto.linha = linha
+        isto.coluna = 0
     }
 
     paraTexto(): texto {
