@@ -12,6 +12,7 @@
 //   identificador (tipo "soquete").
 importar { ValorVetor, ValorDicionario, ContadorIdentificadores } de "./valores.delegua"
 importar tudo como arquivos de "arquivos"
+importar tudo como biblioteca de "biblioteca"
 importar tudo como processo de "processo"
 importar tudo como argumentosHospedeiro de "argumentos"
 importar tudo como tempo de "tempo"
@@ -216,7 +217,7 @@ classe ModulosNativos {
     // ── Catálogo ──
 
     eModulo(nome: texto): lógico {
-        se nome == "arquivos" ou nome == "processo" ou nome == "argumentos" ou nome == "tempo" ou nome == "rede" ou nome == "criptografia" {
+        se nome == "arquivos" ou nome == "biblioteca" ou nome == "processo" ou nome == "argumentos" ou nome == "tempo" ou nome == "rede" ou nome == "criptografia" {
             retorna verdadeiro
         }
         retorna falso
@@ -225,6 +226,9 @@ classe ModulosNativos {
     funcoes(modulo: texto): texto[] {
         se modulo == "arquivos" {
             retorna ["existe", "eArquivo", "eDiretorio", "lerTexto", "escreverTexto", "criarDiretorio", "remover", "renomear", "listarDiretorio", "juntarCaminhos", "diretorioPai", "nomeBase", "caminhoAbsoluto", "diretorioAtual", "diretorioPessoal"]
+        }
+        se modulo == "biblioteca" {
+            retorna ["abrir", "simbolos", "chamar", "fechar"]
         }
         se modulo == "processo" {
             retorna ["sair", "escreverErro", "variavelAmbiente", "definirVariavelAmbiente", "executar", "executarCapturando", "ultimoCodigoSaida", "sistemaOperacional", "arquitetura"]
@@ -298,6 +302,7 @@ classe ModulosNativos {
 
     chamar(modulo: texto, nomeFuncao: texto, args: qualquer[]): dicionário {
         se modulo == "arquivos" { retorna isto.chamarArquivos(nomeFuncao, args) }
+        se modulo == "biblioteca" { retorna isto.chamarBiblioteca(nomeFuncao, args) }
         se modulo == "processo" { retorna isto.chamarProcesso(nomeFuncao, args) }
         se modulo == "argumentos" { retorna isto.chamarArgumentos(nomeFuncao, args) }
         se modulo == "tempo" { retorna isto.chamarTempo(nomeFuncao, args) }
@@ -539,6 +544,53 @@ classe ModulosNativos {
             retorna isto.criarNulo()
         }
         falhar("Função 'rede." + nomeFuncao + "' não suportada pelo deldel.")
+        retorna nulo
+    }
+
+    chamarBiblioteca(nomeFuncao: texto, args: qualquer[]): dicionário {
+        var m: texto = "biblioteca"
+        se nomeFuncao == "abrir" {
+            isto.exigir(m, nomeFuncao, args, 1)
+            var id: número = biblioteca.abrir(isto.argumentoTexto(m, nomeFuncao, args, 0))
+            retorna isto.criarNumero(id)
+        }
+        se nomeFuncao == "simbolos" {
+            isto.exigir(m, nomeFuncao, args, 1)
+            retorna isto.criarVetorDeTextos(biblioteca.simbolos(isto.argumentoInteiro(m, nomeFuncao, args, 0)))
+        }
+        se nomeFuncao == "fechar" {
+            isto.exigir(m, nomeFuncao, args, 1)
+            retorna isto.criarLogico(biblioteca.fechar(isto.argumentoInteiro(m, nomeFuncao, args, 0)))
+        }
+        se nomeFuncao == "chamar" {
+            isto.exigir(m, nomeFuncao, args, 3)
+            var idLib: inteiro = isto.argumentoInteiro(m, nomeFuncao, args, 0)
+            var nomeSimbolo: texto = isto.argumentoTexto(m, nomeFuncao, args, 1)
+            var vetorArgs: dicionário = isto.argumentoQualquer(args, 2)
+            var argsLista: qualquer[] = []
+            se isto.tipoDe(vetorArgs) == "vetor" {
+                var vv: ValorVetor = vetorArgs["valor"]
+                var i: inteiro = 0
+                enquanto i < vv.tamanho() {
+                    var el: dicionário = vv.obter(i)
+                    argsLista.adicionar(el["valor"])
+                    i = i + 1
+                }
+            }
+            var ret: qualquer = biblioteca.chamar(idLib, nomeSimbolo, argsLista)
+            se ret == nulo { retorna isto.criarNulo() }
+            var t: texto = tipo de ret
+            se t == "inteiro" ou t == "longo" ou t == "número" ou t == "numero" {
+                var n: número = numero(ret)
+                retorna isto.criarNumero(n)
+            }
+            se t == "lógico" ou t == "logico" {
+                se ret { retorna isto.criarLogico(verdadeiro) }
+                retorna isto.criarLogico(falso)
+            }
+            retorna isto.criarTexto(texto(ret))
+        }
+        falhar("Função 'biblioteca." + nomeFuncao + "' não suportada pelo deldel.")
         retorna nulo
     }
 }
