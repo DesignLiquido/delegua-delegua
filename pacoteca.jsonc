@@ -2,7 +2,7 @@
   // Nome usado na declaração 'importar': importar { Interpretador } de "delegua"
   "nome": "delegua",
   "descricao": "Interpretador de Delégua escrito na própria linguagem Delégua (lexador, avaliador sintático e interpretador).",
-  "versao": "0.1.1",
+  "versao": "0.1.2",
 
   // Pacote puramente em Delégua, compilado a partir do fonte pela toolchain LLVM.
   "realizacoes": ["llvm"],
