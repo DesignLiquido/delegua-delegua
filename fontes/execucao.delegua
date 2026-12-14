@@ -1,11 +1,14 @@
-// Executável `deldel`: lê um arquivo Delégua e o executa com o interpretador auto-hospedado.
+// Executável `deldel`: lê um arquivo Delégua, executa código inline (`-c`) ou abre o
+// modo interativo LAIR (REPL) com o interpretador auto-hospedado.
 //
+//     deldel
 //     deldel programa.delegua
+//     deldel -c "escreva('Olá mundo')"
+//     deldel testar [diretorio] [--interpretador comando]
 //     deldel --versao
 //
 // Erros vão para a saída de erro, no formato `[CODIGO] arquivo:linha mensagem`
-// (ver docs/formato-erros.md), e o programa termina com código 1. Sem argumento, o uso é
-// informado e o código de saída é 2.
+// (ver docs/formato-erros.md), e o programa termina com código 1.
 importar { Lexador } de "./lexador/lexador.delegua"
 importar { RetornoLexador } de "./lexador/retorno-lexador.delegua"
 importar { ErroLexador } de "./lexador/erro-lexador.delegua"
@@ -23,18 +26,184 @@ funcao informarErro(codigo: texto, arquivo: texto, linha: número, mensagem: tex
     proc.escreverErro("[" + codigo + "] " + arquivo + ":" + texto(linhaInteira) + " " + mensagem)
 }
 
+funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrigem: texto, exibirResultado: lógico): lógico {
+    var lexador: Lexador = Lexador()
+    var retornoLexador: RetornoLexador = lexador.mapear(codigoFonte, 0)
+    se retornoLexador.erros.tamanho() > 0 {
+        var i: inteiro = 0
+        enquanto i < retornoLexador.erros.tamanho() {
+            var erroLexador: ErroLexador = retornoLexador.erros[i]
+            informarErro("E_LEXADOR", nomeOrigem, erroLexador.linha, erroLexador.mensagem)
+            i = i + 1
+        }
+        retorna falso
+    }
+
+    var avaliadorSintatico: AvaliadorSintatico = AvaliadorSintatico()
+    var retornoAvaliadorSintatico: RetornoAvaliadorSintatico = avaliadorSintatico.analisar(retornoLexador.simbolos)
+    se retornoAvaliadorSintatico.errosDetalhados.tamanho() > 0 {
+        var j: inteiro = 0
+        enquanto j < retornoAvaliadorSintatico.errosDetalhados.tamanho() {
+            var erroSintatico: ErroAvaliadorSintatico = retornoAvaliadorSintatico.errosDetalhados[j]
+            var mensagemSintatica: texto = erroSintatico.mensagem
+            var lexemaErro: texto = erroSintatico.simbolo.lexema
+            se lexemaErro != "" e nao mensagemSintatica.inclui("'" + lexemaErro + "'") {
+                mensagemSintatica = mensagemSintatica + " (em '" + lexemaErro + "')"
+            }
+            informarErro("E_SINTATICO", nomeOrigem, erroSintatico.simbolo.linha, mensagemSintatica)
+            j = j + 1
+        }
+        retorna falso
+    }
+
+    tente {
+        var resultado: qualquer = interpretador.interpretar(retornoAvaliadorSintatico.declaracoes)
+        se exibirResultado e resultado != nulo {
+            var valorResultado: dicionário = resultado
+            se interpretador.tipoDe(valorResultado) != "nulo" {
+                escreva(interpretador.paraTextoExibicao(valorResultado))
+            }
+        }
+    } pegue (erroExecucao) {
+        informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, erroExecucao.mensagem)
+        retorna falso
+    }
+
+    retorna verdadeiro
+}
+
+funcao contarSaldoChaves(codigo: texto): inteiro {
+    var saldo: inteiro = 0
+    var i: inteiro = 0
+    var tam: inteiro = codigo.tamanho()
+    var emAspas: texto = ""
+    var escapado: lógico = falso
+    var emComentarioLinha: lógico = falso
+
+    enquanto i < tam {
+        var c: texto = codigo.subtexto(i, i + 1)
+        se emComentarioLinha {
+            se c == "\n" {
+                emComentarioLinha = falso
+            }
+            i = i + 1
+            continua
+        }
+        se emAspas != "" {
+            se escapado {
+                escapado = falso
+            } senao se c == "\\" {
+                escapado = verdadeiro
+            } senao se c == emAspas {
+                emAspas = ""
+            }
+            i = i + 1
+            continua
+        }
+        se c == "/" e i + 1 < tam e codigo.subtexto(i + 1, i + 2) == "/" {
+            emComentarioLinha = verdadeiro
+            i = i + 2
+            continua
+        }
+        se c == "\"" ou c == "'" {
+            emAspas = c
+            i = i + 1
+            continua
+        }
+        se c == "{" {
+            saldo = saldo + 1
+        } senao se c == "}" {
+            saldo = saldo - 1
+        }
+        i = i + 1
+    }
+    retorna saldo
+}
+
+funcao executarLair(versao: texto) {
+    var interativo: lógico = proc.ehTerminal(0)
+    se interativo {
+        escreva("deldel " + versao + " — LAIR (Laço de Avaliação, Impressão e Repetição)")
+        escreva("Digite 'sair' ou pressione Ctrl+D/Ctrl+C para encerrar.")
+    }
+
+    var interpretador: Interpretador = Interpretador()
+    interpretador.definirArquivoPrincipal("<lair>")
+    var acumulado: texto = ""
+
+    enquanto verdadeiro {
+        se interativo {
+            se acumulado == "" {
+                proc.escreverSemQuebra("delégua> ")
+            } senao {
+                proc.escreverSemQuebra("....> ")
+            }
+        }
+
+        var linha: texto = leia()
+        se linha == nulo {
+            se acumulado != "" {
+                executarCodigo(interpretador, acumulado, "<lair>", verdadeiro)
+            }
+            se interativo {
+                escreva("")
+            }
+            sustar
+        }
+
+        var limpa: texto = linha.aparar()
+        se acumulado == "" {
+            se limpa == "" {
+                continua
+            }
+            se limpa == "sair" ou limpa == "sair()" ou limpa == "exit" {
+                sustar
+            }
+            acumulado = linha
+        } senao {
+            acumulado = acumulado + "\n" + linha
+        }
+
+        se contarSaldoChaves(acumulado) > 0 {
+            continua
+        }
+
+        executarCodigo(interpretador, acumulado, "<lair>", verdadeiro)
+        acumulado = ""
+    }
+}
+
 // A mesma do pacoteca.jsonc.
 var VERSAO: texto = "0.1.0"
 
 var caminhoArquivoFonte: texto = arg.argumento(0)
-se caminhoArquivoFonte == "--versao" ou caminhoArquivoFonte == "--version" {
+se caminhoArquivoFonte == "--versao" ou caminhoArquivoFonte == "--version" ou caminhoArquivoFonte == "-v" {
     escreva("deldel " + VERSAO)
     proc.sair(0)
 }
 
+se caminhoArquivoFonte == "--ajuda" ou caminhoArquivoFonte == "--help" ou caminhoArquivoFonte == "-h" {
+    escreva("Uso: deldel [<arquivo.delegua> | -c <codigo> | testar [diretorio] [--interpretador comando] | --versao | --ajuda]")
+    proc.sair(0)
+}
+
 se caminhoArquivoFonte == "" {
-    proc.escreverErro("Uso: deldel <arquivo.delegua> | deldel testar [diretorio] [--interpretador comando] | deldel --versao")
-    proc.sair(2)
+    executarLair(VERSAO)
+    proc.sair(0)
+}
+
+se caminhoArquivoFonte == "-c" ou caminhoArquivoFonte == "--codigo" {
+    se arg.quantidade < 2 {
+        proc.escreverErro("[E_ARGUMENTO] Falta o código após '" + caminhoArquivoFonte + "'.")
+        proc.sair(2)
+    }
+    var codigoInline: texto = arg.argumento(1)
+    var interpretadorInline: Interpretador = Interpretador()
+    interpretadorInline.definirArquivoPrincipal("<codigo>")
+    se nao executarCodigo(interpretadorInline, codigoInline, "<codigo>", falso) {
+        proc.sair(1)
+    }
+    proc.sair(0)
 }
 
 // `deldel testar ...`: executa o executor de testes do pacote `testes` (fontes/testar.delegua),
@@ -56,41 +225,8 @@ se nao arq.existe(caminhoArquivoFonte) {
 }
 
 var codigoFonte: texto = arq.lerTexto(caminhoArquivoFonte)
-
-var lexador: Lexador = Lexador()
-var retornoLexador: RetornoLexador = lexador.mapear(codigoFonte, 0)
-se retornoLexador.erros.tamanho() > 0 {
-    var i: inteiro = 0
-    enquanto i < retornoLexador.erros.tamanho() {
-        var erroLexador: ErroLexador = retornoLexador.erros[i]
-        informarErro("E_LEXADOR", caminhoArquivoFonte, erroLexador.linha, erroLexador.mensagem)
-        i = i + 1
-    }
-    proc.sair(1)
-}
-
-var avaliadorSintatico: AvaliadorSintatico = AvaliadorSintatico()
-var retornoAvaliadorSintatico: RetornoAvaliadorSintatico = avaliadorSintatico.analisar(retornoLexador.simbolos)
-se retornoAvaliadorSintatico.errosDetalhados.tamanho() > 0 {
-    var j: inteiro = 0
-    enquanto j < retornoAvaliadorSintatico.errosDetalhados.tamanho() {
-        var erroSintatico: ErroAvaliadorSintatico = retornoAvaliadorSintatico.errosDetalhados[j]
-        var mensagemSintatica: texto = erroSintatico.mensagem
-        var lexemaErro: texto = erroSintatico.simbolo.lexema
-        se lexemaErro != "" e nao mensagemSintatica.inclui("'" + lexemaErro + "'") {
-            mensagemSintatica = mensagemSintatica + " (em '" + lexemaErro + "')"
-        }
-        informarErro("E_SINTATICO", caminhoArquivoFonte, erroSintatico.simbolo.linha, mensagemSintatica)
-        j = j + 1
-    }
-    proc.sair(1)
-}
-
 var interpretador: Interpretador = Interpretador()
 interpretador.definirArquivoPrincipal(caminhoArquivoFonte)
-tente {
-    interpretador.interpretar(retornoAvaliadorSintatico.declaracoes)
-} pegue (erroExecucao) {
-    informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, erroExecucao.mensagem)
+se nao executarCodigo(interpretador, codigoFonte, caminhoArquivoFonte, falso) {
     proc.sair(1)
 }
