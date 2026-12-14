@@ -174,7 +174,7 @@ funcao executarLair(versao: texto) {
 }
 
 // A mesma do pacoteca.jsonc.
-var VERSAO: texto = "0.1.0"
+var VERSAO: texto = "0.1.1"
 
 var caminhoArquivoFonte: texto = arg.argumento(0)
 se caminhoArquivoFonte == "--versao" ou caminhoArquivoFonte == "--version" ou caminhoArquivoFonte == "-v" {

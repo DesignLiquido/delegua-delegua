@@ -176,7 +176,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             TAG="$GITHUB_REF_NAME"
           fi
-          gh release create "$TAG" --draft --verify-tag --generate-notes \
+          gh release create "$TAG" --verify-tag --generate-notes \
             --target "$HASH_COMMIT" \
             --title "deldel $VERSAO" binarios/* || true
 
