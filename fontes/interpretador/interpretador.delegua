@@ -13,6 +13,8 @@ importar { AvaliadorSintatico } de "../avaliador-sintatico/avaliador-sintatico.d
 importar { RetornoAvaliadorSintatico } de "../avaliador-sintatico/retorno-avaliador-sintatico.delegua"
 importar { ErroAvaliadorSintatico } de "../avaliador-sintatico/erro-avaliador-sintatico.delegua"
 importar tudo como arquivos de "arquivos"
+importar tudo como biblioteca de "biblioteca"
+importar tudo como processo de "processo"
 
 // Valores dinâmicos: dicionários {tipo, valor}. "tipo" é um de
 // "numero" | "texto" | "logico" | "nulo" | "vetor" | "dicionario" | "funcao" | "nativa".
@@ -398,6 +400,24 @@ classe Interpretador {
     // ── Nativas ──
 
     chamarNativo(nome: texto, args: qualquer[]): dicionário {
+        // Funções de bibliotecas dinâmicas carregadas via Pacoteca: "dll:<id>.<simbolo>".
+        se nome.comecaCom("dll:") {
+            var pontoDll: inteiro = nome.encontrar(".", 4)
+            se pontoDll > 4 {
+                var idTexto: texto = nome.subtexto(4, pontoDll)
+                var simbolo: texto = nome.subtexto(pontoDll + 1, nome.tamanho())
+                var idBiblioteca: inteiro = inteiro(idTexto)
+                var argsHospedeiro: qualquer[] = []
+                var k: inteiro = 0
+                enquanto k < args.tamanho() {
+                    var argVal: dicionário = args[k]
+                    argsHospedeiro.adicionar(isto.valorParaHospedeiro(argVal))
+                    k = k + 1
+                }
+                var retornoHospedeiro: qualquer = biblioteca.chamar(idBiblioteca, simbolo, argsHospedeiro)
+                retorna isto.valorDeHospedeiro(retornoHospedeiro)
+            }
+        }
         // Funções de módulos nativos: "modulo.funcao".
         var ponto: inteiro = nome.encontrar(".", 0)
         se ponto > 0 {
@@ -2131,8 +2151,152 @@ classe Interpretador {
         retorna isto.resolverPacote(caminho)
     }
 
+    // Alvo atual no formato usado pela Pacoteca (ex.: "windows-amd64", "linux-amd64").
+    alvoBibliotecaAtual(): texto {
+        var so: texto = processo.sistemaOperacional()
+        var arq: texto = processo.arquitetura()
+        se so == "win32" { so = "windows" }
+        se arq == "x64" { arq = "amd64" }
+        retorna so + "-" + arq
+    }
+
+    // Caminho absoluto da biblioteca dinâmica pré-compilada em pacotes/llvm/<nome>/lib/<alvo>/, ou "".
+    caminhoBibliotecaDinamicaPacote(diretorioPacote: texto, nome: texto): texto {
+        var alvo: texto = isto.alvoBibliotecaAtual()
+        var arquivoLib: texto = "lib" + nome + "-" + alvo + ".so"
+        se alvo.comecaCom("windows-") {
+            arquivoLib = nome + "-" + alvo + ".dll"
+        } senao se alvo.comecaCom("darwin-") {
+            arquivoLib = "lib" + nome + "-" + alvo + ".dylib"
+        }
+        var dirLib: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(diretorioPacote, "lib"), alvo)
+        var candidato: texto = arquivos.juntarCaminhos(dirLib, arquivoLib)
+        se arquivos.eArquivo(candidato) {
+            retorna arquivos.caminhoAbsoluto(candidato)
+        }
+        retorna ""
+    }
+
+    // Procura a biblioteca dinâmica de um pacote instalado em pacotes/llvm/<nome>/lib/<alvo>/.
+    resolverBibliotecaDinamicaPacote(nome: texto): texto {
+        var diretorio: texto = isto.diretorioAtual
+        var limite: inteiro = 64
+        enquanto diretorio != "" e limite > 0 {
+            var diretorioPacote: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(diretorio, "pacotes"), "llvm"), nome)
+            var caminhoLib: texto = isto.caminhoBibliotecaDinamicaPacote(diretorioPacote, nome)
+            se caminhoLib != "" {
+                retorna caminhoLib
+            }
+            var pai: texto = arquivos.diretorioPai(diretorio)
+            se pai == diretorio { retorna "" }
+            diretorio = pai
+            limite = limite - 1
+        }
+        retorna ""
+    }
+
+    // Converte um valor dinâmico do interpretador ({tipo, valor}) em valor nativo do hospedeiro.
+    valorParaHospedeiro(v: dicionário): qualquer {
+        var t: texto = isto.tipoDe(v)
+        se t == "nulo" { retorna nulo }
+        se t == "numero" { retorna isto.paraNumero(v) }
+        se t == "texto" { retorna isto.comoTexto(v) }
+        se t == "logico" { retorna isto.eVerdadeiro(v) }
+        se t == "vetor" {
+            var vv: ValorVetor = isto.comoVetor(v)
+            var saida: qualquer[] = []
+            var i: inteiro = 0
+            enquanto i < vv.tamanho() {
+                saida.adicionar(isto.valorParaHospedeiro(vv.obter(i)))
+                i = i + 1
+            }
+            retorna saida
+        }
+        se t == "dicionario" {
+            var vd: ValorDicionario = isto.comoDicionario(v)
+            var saidaDict: dicionário = {}
+            var chaves: texto[] = vd.chaves()
+            var j: inteiro = 0
+            enquanto j < chaves.tamanho() {
+                var chave: texto = chaves[j]
+                saidaDict[chave] = isto.valorParaHospedeiro(vd.obter(chave))
+                j = j + 1
+            }
+            retorna saidaDict
+        }
+        retorna isto.paraTextoExibicao(v)
+    }
+
+    // Converte um valor nativo retornado pelo hospedeiro (biblioteca dinâmica) em valor do interpretador.
+    valorDeHospedeiro(v: qualquer): dicionário {
+        se v == nulo { retorna isto.criarNulo() }
+        var t: texto = tipo de v
+        se t == "nulo" { retorna isto.criarNulo() }
+        se t == "inteiro" ou t == "longo" ou t == "número" ou t == "numero" {
+            var n: número = numero(v)
+            retorna isto.criarValor("numero", n)
+        }
+        se t == "lógico" ou t == "logico" {
+            se v { retorna isto.criarValor("logico", verdadeiro) }
+            retorna isto.criarValor("logico", falso)
+        }
+        se t == "texto" ou t == "caractere" {
+            retorna isto.criarValor("texto", texto(v))
+        }
+        se t == "vetor" {
+            var itens: dicionário[] = []
+            para cada elem em v {
+                itens.adicionar(isto.valorDeHospedeiro(elem))
+            }
+            var vv: ValorVetor = ValorVetor(itens, isto.novoIdentificador())
+            retorna isto.criarValor("vetor", vv)
+        }
+        se t == "dicionário" ou t == "dicionario" {
+            var vd: ValorDicionario = ValorDicionario(isto.novoIdentificador())
+            para cada chave em v.chaves() {
+                var chaveTexto: texto = texto(chave)
+                vd.definir(chaveTexto, isto.valorDeHospedeiro(v[chaveTexto]))
+            }
+            retorna isto.criarValor("dicionario", vd)
+        }
+        retorna isto.criarValor("texto", texto(v))
+    }
+
+    // Carrega um pacote a partir de sua biblioteca dinâmica (.dll/.so/.dylib) se disponível e compatível.
+    // Retorna nulo se não puder ser aberta (o chamador pode recair na interpretação do código-fonte).
+    carregarBibliotecaDinamica(nome: texto, caminhoLib: texto): dicionário {
+        var chave: texto = "dll:" + caminhoLib
+        se isto.modulos.contem(chave) {
+            var carregado: dicionário = isto.modulos[chave]
+            retorna carregado
+        }
+        var id: inteiro = biblioteca.abrir(caminhoLib)
+        se id <= 0 {
+            retorna nulo
+        }
+        var simbolos: texto[] = biblioteca.simbolos(id)
+        se simbolos.tamanho() == 0 {
+            biblioteca.fechar(id)
+            retorna nulo
+        }
+        var escopoModulo: EspacoMemoria = EspacoMemoria()
+        var pilhaModulo: PilhaEscoposExecucao = PilhaEscoposExecucao()
+        pilhaModulo.empilhar(escopoModulo)
+        var prefixo: texto = "dll:" + texto(id) + "."
+        var i: inteiro = 0
+        enquanto i < simbolos.tamanho() {
+            var nomeSimbolo: texto = simbolos[i]
+            pilhaModulo.definirVariavel(nomeSimbolo, isto.criarValor("nativa", prefixo + nomeSimbolo))
+            i = i + 1
+        }
+        var conteudoModulo: ValorModulo = ValorModulo(caminhoLib, escopoModulo, isto.novoIdentificador())
+        var valorModulo: dicionário = isto.criarValor("modulo", conteudoModulo)
+        isto.modulos[chave] = valorModulo
+        retorna valorModulo
+    }
+
     eModuloNativo(nome: texto): lógico {
-        var nativos: texto[] = ["arquivos", "processo", "argumentos", "rede", "tempo", "criptografia", "matematica", "json", "csv", "http", "memoria", "estatistica", "fisica", "dados", "testes"]
+        var nativos: texto[] = ["arquivos", "processo", "argumentos", "rede", "tempo", "criptografia", "memoria"]
         se nativos.inclui(nome) { retorna verdadeiro }
         retorna falso
     }
@@ -2173,10 +2337,22 @@ classe Interpretador {
         se nao isto.eCaminhoDeArquivo(caminho) e isto.nativos.eModulo(caminho) {
             retorna isto.carregarModuloNativo(caminho)
         }
+        se nao isto.eCaminhoDeArquivo(caminho) {
+            var caminhoLib: texto = isto.resolverBibliotecaDinamicaPacote(caminho)
+            se caminhoLib != "" {
+                var moduloDll: dicionário = isto.carregarBibliotecaDinamica(caminho, caminhoLib)
+                se moduloDll != nulo {
+                    retorna moduloDll
+                }
+            }
+        }
         var caminhoAbsoluto: texto = isto.resolverModulo(caminho)
         se caminhoAbsoluto == "" {
             se isto.eModuloNativo(caminho) {
                 falhar("Módulo nativo '" + caminho + "' ainda não suportado pelo deldel.")
+            }
+            se nao isto.eCaminhoDeArquivo(caminho) {
+                falhar("Pacote '" + caminho + "' não encontrado no ambiente. Instale-o com: pacote instalar " + caminho + " (ajuda: https://pacoteca.net/documentacao#cliente).")
             }
             falhar("Módulo não encontrado: '" + caminho + "'.")
         }
