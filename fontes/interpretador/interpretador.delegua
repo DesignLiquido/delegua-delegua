@@ -401,7 +401,7 @@ classe Interpretador {
 
     chamarNativo(nome: texto, args: qualquer[]): dicionário {
         // Funções de bibliotecas dinâmicas carregadas via Pacoteca: "dll:<id>.<simbolo>".
-        se nome.comecaCom("dll:") {
+        se nome.encontrar("dll:", 0) == 0 {
             var pontoDll: inteiro = nome.encontrar(".", 4)
             se pontoDll > 4 {
                 var idTexto: texto = nome.subtexto(4, pontoDll)
@@ -2164,9 +2164,9 @@ classe Interpretador {
     caminhoBibliotecaDinamicaPacote(diretorioPacote: texto, nome: texto): texto {
         var alvo: texto = isto.alvoBibliotecaAtual()
         var arquivoLib: texto = "lib" + nome + "-" + alvo + ".so"
-        se alvo.comecaCom("windows-") {
+        se alvo.encontrar("windows-", 0) == 0 {
             arquivoLib = nome + "-" + alvo + ".dll"
-        } senao se alvo.comecaCom("darwin-") {
+        } senao se alvo.encontrar("darwin-", 0) == 0 {
             arquivoLib = "lib" + nome + "-" + alvo + ".dylib"
         }
         var dirLib: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(diretorioPacote, "lib"), alvo)
