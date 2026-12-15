@@ -998,6 +998,10 @@ classe AvaliadorSintatico {
             retorna isto.analisarComandoAssercao()
         }
 
+        se isto.verificarSeSimboloAtualEIgualA(isto.tipos.AJUDA) {
+            retorna isto.analisarComandoAjuda()
+        }
+
         se isto.verificarSeSimboloAtualEIgualA(isto.tipos.FAZER) {
             retorna isto.analisarComandoFazer()
         }
@@ -1421,6 +1425,33 @@ classe AvaliadorSintatico {
             retorna nulo
         }
         retorna noTente
+    }
+
+    analisarComandoAjuda(): Declaracao {
+        var noAjuda: Declaracao = Declaracao("ComandoAjuda")
+        noAjuda.ajudaElemento = nulo
+        noAjuda.ajudaTopico = ""
+        noAjuda.ajudaComoFuncao = falso
+        se isto.verificarSeSimboloAtualEIgualA(isto.tipos.PARENTESE_ESQUERDO) {
+            noAjuda.ajudaComoFuncao = verdadeiro
+            se nao isto.verificarTipoSimboloAtual(isto.tipos.PARENTESE_DIREITO) e nao isto.terminou() {
+                var atualSimbolo: Simbolo = isto.simboloAtual()
+                var proximoFecha: lógico = isto.atual + 1 < isto.simbolos.tamanho() e isto.simbolos[isto.atual + 1]._tipo == isto.tipos.PARENTESE_DIREITO
+                var tipoAtual: texto = atualSimbolo._tipo
+                var ehExpressaoPrimaria: lógico = tipoAtual == isto.tipos.IDENTIFICADOR ou tipoAtual == isto.tipos.TEXTO ou tipoAtual == isto.tipos.NUMERO ou tipoAtual == isto.tipos.VERDADEIRO ou tipoAtual == isto.tipos.FALSO ou tipoAtual == isto.tipos.NULO ou tipoAtual == isto.tipos.COLCHETE_ESQUERDO ou tipoAtual == isto.tipos.CHAVE_ESQUERDA ou tipoAtual == isto.tipos.PARENTESE_ESQUERDO ou tipoAtual == isto.tipos.SUBTRACAO ou tipoAtual == isto.tipos.ISTO
+                se proximoFecha e nao ehExpressaoPrimaria {
+                    isto.avancarEDevolverAnterior()
+                    noAjuda.ajudaTopico = atualSimbolo.lexema
+                } senao {
+                    var expr: Construto = isto.analisarExpressao()
+                    se expr == nulo { retorna nulo }
+                    noAjuda.ajudaElemento = expr
+                }
+            }
+            isto.consumir(isto.tipos.PARENTESE_DIREITO, "Esperado ')' após argumento de 'ajuda'.")
+        }
+        isto.consumirPontoEVirgulaOpcional()
+        retorna noAjuda
     }
 
     analisarComandoFalhar(): Declaracao {

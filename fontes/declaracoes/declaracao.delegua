@@ -95,6 +95,11 @@ classe Declaracao {
     // ComandoFalhar: falhar valor
     valorFalhar: Construto
 
+    // ComandoAjuda: ajuda() ou ajuda(topico / expressao)
+    ajudaElemento: Construto
+    ajudaTopico: texto
+    ajudaComoFuncao: lógico
+
     construtor(noh: texto) {
         isto.noh = noh
         isto.linha = 0

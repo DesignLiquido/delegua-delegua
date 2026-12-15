@@ -1,0 +1,519 @@
+// Sistema de ajuda interativo e programático do deldel (equivalente ao delegua-node).
+// Suporta:
+// - ajuda() sem argumentos → modo interativo no LAIR (ou boas-vindas fora do LAIR)
+// - ajuda(topico) / ajuda("topico") → documentação de palavras-chave e funções nativas
+// - ajuda(m) / ajuda(m.funcao) → documentação de módulos (inclusive pacotes da Pacoteca via pacoteca.jsonc)
+// - ajuda(variavel) / ajuda(literal) → tipo, valor atual e métodos disponíveis do tipo
+importar tudo como arquivos de "arquivos"
+
+classe SistemaAjuda {
+    topicos: dicionário
+    palavrasReservadas: texto[]
+    funcoesNativasAjuda: texto[]
+    usarCores: lógico
+
+    construtor() {
+        isto.topicos = {}
+        isto.usarCores = falso
+        isto.palavrasReservadas = [
+            "var", "variavel", "const", "constante",
+            "se", "senao", "para", "enquanto", "fazer",
+            "funcao", "retorna", "classe", "herda", "construtor",
+            "isto", "super", "tente", "pegue", "finalmente",
+            "sustar", "continua", "escolha", "caso", "padrao",
+            "importar", "de", "como", "verdadeiro", "falso", "nulo",
+            "escreva", "leia", "ajuda"
+        ]
+        isto.funcoesNativasAjuda = [
+            "escreva", "leia", "ajuda", "mapear", "filtrarpor", "ordenar",
+            "paracada", "numero", "inteiro", "real", "texto", "tamanho",
+            "aleatorio", "aleatorioentre", "clonar", "tupla",
+            "todosemcondicao", "encontrar", "somar", "maximo", "minimo"
+        ]
+        isto.carregarTopicos()
+    }
+
+    // ── Cores ANSI para o modo LAIR interativo ──
+
+    ansi(codigo: texto, conteudo: texto): texto {
+        se nao isto.usarCores { retorna conteudo }
+        retorna "\x1b[" + codigo + "m" + conteudo + "\x1b[0m"
+    }
+
+    ehDigito(c: texto): lógico {
+        retorna c >= "0" e c <= "9"
+    }
+
+    ehLetraOuSublinhado(c: texto): lógico {
+        se (c >= "a" e c <= "z") ou (c >= "A" e c <= "Z") ou c == "_" { retorna verdadeiro }
+        retorna "áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ".encontrar(c, 0) >= 0
+    }
+
+    realcarLinhaCodigo(linha: texto): texto {
+        se nao isto.usarCores { retorna linha }
+        var saida: texto = ""
+        var i: inteiro = 0
+        var tam: inteiro = linha.tamanho()
+        enquanto i < tam {
+            var c: texto = linha.subtexto(i, i + 1)
+            // Comentário de linha
+            se c == "/" e i + 1 < tam e linha.subtexto(i + 1, i + 2) == "/" {
+                saida = saida + isto.ansi("90", linha.subtexto(i, tam))
+                sustar
+            }
+            // Texto com aspas duplas ou simples
+            se c == "\"" ou c == "'" {
+                var aspa: texto = c
+                var j: inteiro = i + 1
+                var esc: lógico = falso
+                enquanto j < tam {
+                    var cj: texto = linha.subtexto(j, j + 1)
+                    se esc {
+                        esc = falso
+                    } senao se cj == "\\" {
+                        esc = verdadeiro
+                    } senao se cj == aspa {
+                        j = j + 1
+                        sustar
+                    }
+                    j = j + 1
+                }
+                saida = saida + isto.ansi("32", linha.subtexto(i, j))
+                i = j
+                continua
+            }
+            // Números
+            se isto.ehDigito(c) {
+                var jn: inteiro = i + 1
+                enquanto jn < tam {
+                    var cn: texto = linha.subtexto(jn, jn + 1)
+                    se isto.ehDigito(cn) ou cn == "." {
+                        jn = jn + 1
+                    } senao {
+                        sustar
+                    }
+                }
+                saida = saida + isto.ansi("33", linha.subtexto(i, jn))
+                i = jn
+                continua
+            }
+            // Identificadores e palavras-chave
+            se isto.ehLetraOuSublinhado(c) {
+                var jp: inteiro = i + 1
+                enquanto jp < tam {
+                    var cp: texto = linha.subtexto(jp, jp + 1)
+                    se isto.ehLetraOuSublinhado(cp) ou isto.ehDigito(cp) {
+                        jp = jp + 1
+                    } senao {
+                        sustar
+                    }
+                }
+                var palavra: texto = linha.subtexto(i, jp)
+                var norm: texto = isto.normalizar(palavra)
+                se norm == "verdadeiro" ou norm == "falso" ou norm == "nulo" {
+                    saida = saida + isto.ansi("35", palavra)
+                } senao se isto.funcoesNativasAjuda.inclui(norm) {
+                    saida = saida + isto.ansi("36", palavra)
+                } senao se isto.palavrasReservadas.inclui(norm) {
+                    saida = saida + isto.ansi("1;35", palavra)
+                } senao {
+                    saida = saida + palavra
+                }
+                i = jp
+                continua
+            }
+            saida = saida + c
+            i = i + 1
+        }
+        retorna saida
+    }
+
+    realcarAjuda(conteudo: texto): texto {
+        se nao isto.usarCores { retorna conteudo }
+        var linhas: texto[] = conteudo.dividir("\n")
+        var saida: texto = ""
+        var emSecaoCodigo: lógico = falso
+        var i: inteiro = 0
+        enquanto i < linhas.tamanho() {
+            se i > 0 { saida = saida + "\n" }
+            var linha: texto = linhas[i]
+            var aparada: texto = linha.aparar()
+            se aparada == "" {
+                emSecaoCodigo = falso
+                saida = saida + linha
+            } senao se linha.encontrar("# ", 0) == 0 {
+                emSecaoCodigo = falso
+                saida = saida + isto.ansi("1;36", linha)
+            } senao se linha.encontrar("## ", 0) == 0 {
+                emSecaoCodigo = falso
+                saida = saida + isto.ansi("1;33", linha)
+            } senao se linha.encontrar("═══", 0) == 0 {
+                emSecaoCodigo = falso
+                saida = saida + isto.ansi("1;36", linha)
+            } senao se aparada == "Sintaxe:" ou aparada == "Exemplo:" ou aparada == "Exemplos:" {
+                emSecaoCodigo = verdadeiro
+                saida = saida + isto.ansi("1;33", linha)
+            } senao se aparada == "Retorno:" ou aparada == "Comandos disponíveis:" ou aparada == "Tópicos de Ajuda Disponíveis:" ou aparada == "Métodos:" ou aparada == "Métodos comuns:" ou linha.encontrar("Símbolos disponíveis", 0) == 0 {
+                emSecaoCodigo = falso
+                saida = saida + isto.ansi("1;33", linha)
+            } senao se linha.encontrar("  - ", 0) == 0 {
+                var resto: texto = linha.subtexto(4, linha.tamanho())
+                var espaco: inteiro = resto.encontrar(" ", 0)
+                se espaco > 0 {
+                    var nomeSim: texto = resto.subtexto(0, espaco)
+                    var descSim: texto = resto.subtexto(espaco, resto.tamanho())
+                    saida = saida + "  - " + isto.ansi("1;32", nomeSim) + isto.ansi("90", descSim)
+                } senao {
+                    saida = saida + "  - " + isto.ansi("1;32", resto)
+                }
+            } senao se emSecaoCodigo e linha.encontrar("  ", 0) == 0 {
+                saida = saida + "  " + isto.realcarLinhaCodigo(linha.subtexto(2, linha.tamanho()))
+            } senao se linha.encontrar("Origem: ", 0) == 0 ou linha.encontrar("Tipo: ", 0) == 0 ou linha.encontrar("Valor: ", 0) == 0 {
+                var posDp: inteiro = linha.encontrar(": ", 0)
+                saida = saida + isto.ansi("1", linha.subtexto(0, posDp + 1)) + isto.ansi("36", linha.subtexto(posDp + 1, linha.tamanho()))
+            } senao {
+                saida = saida + linha
+            }
+            i = i + 1
+        }
+        retorna saida
+    }
+
+    colorirValor(tipoValor: texto, exibicao: texto): texto {
+        se nao isto.usarCores { retorna exibicao }
+        se tipoValor == "numero" { retorna isto.ansi("33", exibicao) }
+        se tipoValor == "texto" { retorna isto.ansi("32", "\"" + exibicao + "\"") }
+        se tipoValor == "logico" { retorna isto.ansi("35", exibicao) }
+        se tipoValor == "nulo" { retorna isto.ansi("90", exibicao) }
+        se tipoValor == "modulo" ou tipoValor == "funcao" ou tipoValor == "classe" ou tipoValor == "nativa" {
+            retorna isto.ansi("36", exibicao)
+        }
+        se tipoValor == "vetor" ou tipoValor == "dicionario" {
+            retorna isto.realcarLinhaCodigo(exibicao)
+        }
+        retorna exibicao
+    }
+
+    normalizar(valor: texto): texto {
+        var s: texto = valor.aparar().minusculo()
+        s = s.substituir("á", "a")
+        s = s.substituir("à", "a")
+        s = s.substituir("â", "a")
+        s = s.substituir("ã", "a")
+        s = s.substituir("é", "e")
+        s = s.substituir("ê", "e")
+        s = s.substituir("í", "i")
+        s = s.substituir("ó", "o")
+        s = s.substituir("ô", "o")
+        s = s.substituir("õ", "o")
+        s = s.substituir("ú", "u")
+        s = s.substituir("ç", "c")
+        retorna s
+    }
+
+    carregarTopicos() {
+        isto.topicos["escreva"] = "# escreva(valores...)\n\nEscreve valores na saída padrão (console).\n\nSintaxe:\n  escreva(valor1, valor2, ...)\n\nExemplos:\n  escreva(1)\n  var nome = \"Maria\"\n  escreva(\"Olá, \" + nome)"
+
+        isto.topicos["leia"] = "# leia([mensagem])\n\nLê uma linha da entrada padrão e devolve um texto.\n\nSintaxe:\n  leia()\n  leia(\"Digite seu nome: \")\n\nRetorno:\n  texto"
+
+        isto.topicos["numero"] = "# numero(valor) / número(valor)\n\nConverte um valor para número (ponto flutuante).\n\nSintaxe:\n  numero(valor)\n\nExemplos:\n  var n = numero(\"3.14\")"
+
+        isto.topicos["inteiro"] = "# inteiro(valor)\n\nConverte um valor para número inteiro.\n\nSintaxe:\n  inteiro(valor)\n\nExemplos:\n  var n = inteiro(\"42\")\n  var t = inteiro(3.9) // 3"
+
+        isto.topicos["real"] = "# real(valor)\n\nConverte um valor para número real (ponto flutuante).\n\nSintaxe:\n  real(valor)"
+
+        isto.topicos["texto"] = "# texto(valor)\n\nConverte qualquer valor para sua representação em texto.\n\nSintaxe:\n  texto(valor)\n\nExemplos:\n  var s = texto(123) // \"123\""
+
+        isto.topicos["aleatorio"] = "# aleatorio() / aleatório()\n\nRetorna um número pseudoaleatório no intervalo [0, 1).\n\nSintaxe:\n  var x = aleatorio()"
+
+        isto.topicos["aleatorioentre"] = "# aleatorioEntre(minimo, maximo)\n\nRetorna um inteiro aleatório entre minimo (inclusivo) e maximo (exclusivo).\n\nSintaxe:\n  var dado = aleatorioEntre(1, 7)"
+
+        isto.topicos["mapear"] = "# mapear(vetor, funcao)\n\nCria um novo vetor aplicando `funcao` a cada elemento de `vetor`.\n\nExemplo:\n  var dobros = mapear([1, 2, 3], funcao(x) { retorna x * 2 })"
+
+        isto.topicos["filtrarpor"] = "# filtrarPor(vetor, predicado)\n\nCria um novo vetor com os elementos para os quais `predicado` retorna verdadeiro.\n\nExemplo:\n  var pares = filtrarPor([1, 2, 3, 4], funcao(x) { retorna x % 2 == 0 })"
+
+        isto.topicos["ordenar"] = "# ordenar(vetor[, comparador])\n\nOrdena os elementos de um vetor em ordem crescente (ou segundo o comparador).\n\nExemplo:\n  var ordenado = ordenar([3, 1, 2])"
+
+        isto.topicos["paracada"] = "# paraCada(vetor, funcao)\n\nExecuta `funcao` para cada elemento de `vetor`.\n\nExemplo:\n  paraCada([1, 2, 3], funcao(x) { escreva(x) })"
+
+        isto.topicos["tamanho"] = "# tamanho(colecao)\n\nRetorna a quantidade de elementos de um vetor, dicionário ou caracteres de um texto.\n\nExemplo:\n  escreva(tamanho([1, 2, 3])) // 3"
+
+        isto.topicos["todosemcondicao"] = "# todosEmCondicao(vetor, predicado)\n\nRetorna verdadeiro se todos os elementos de `vetor` satisfazem `predicado`."
+
+        isto.topicos["encontrar"] = "# encontrar(vetor, predicado)\n\nRetorna o primeiro elemento de `vetor` que satisfaz `predicado`, ou nulo."
+
+        isto.topicos["clonar"] = "# clonar(valor)\n\nCria uma cópia rasa de um vetor ou dicionário."
+
+        isto.topicos["tupla"] = "# tupla(elementos...)\n\nCria uma sequência imutável de valores."
+
+        isto.topicos["var"] = "# var / variavel\n\nDeclara uma variável mutável.\n\nSintaxe:\n  var nome = valor\n  var idade: inteiro = 30"
+        isto.topicos["variavel"] = isto.topicos["var"]
+
+        isto.topicos["const"] = "# const / constante\n\nDeclara uma constante cujo valor não pode ser reatribuído.\n\nSintaxe:\n  const PI = 3.14159"
+        isto.topicos["constante"] = isto.topicos["const"]
+
+        isto.topicos["se"] = "# se / senao\n\nEstrutura condicional.\n\nSintaxe:\n  se condicao {\n      // bloco\n  } senao {\n      // alternativa\n  }"
+        isto.topicos["senao"] = isto.topicos["se"]
+
+        isto.topicos["para"] = "# para\n\nLaço de repetição contado ou sobre iteráveis (`para cada`).\n\nSintaxe:\n  para (var i = 0; i < 10; i = i + 1) {\n      escreva(i)\n  }\n  para cada item em [1, 2, 3] {\n      escreva(item)\n  }"
+
+        isto.topicos["enquanto"] = "# enquanto\n\nRepete um bloco enquanto a condição for verdadeira.\n\nSintaxe:\n  enquanto condicao {\n      // bloco\n  }"
+
+        isto.topicos["fazer"] = "# fazer ... enquanto\n\nExecuta o bloco pelo menos uma vez e repete enquanto a condição for verdadeira.\n\nSintaxe:\n  fazer {\n      // bloco\n  } enquanto condicao"
+
+        isto.topicos["funcao"] = "# funcao / função\n\nDeclara uma função nomeada ou anônima.\n\nSintaxe:\n  funcao soma(a, b) {\n      retorna a + b\n  }"
+
+        isto.topicos["retorna"] = "# retorna\n\nEncerra a função atual e devolve um valor opcional.\n\nSintaxe:\n  retorna expressao"
+
+        isto.topicos["classe"] = "# classe\n\nDefine uma classe com propriedades, construtor e métodos.\n\nSintaxe:\n  classe Pessoa {\n      nome: texto\n      construtor(nome: texto) {\n          isto.nome = nome\n      }\n  }"
+
+        isto.topicos["herda"] = "# herda\n\nDefine herança entre classes.\n\nSintaxe:\n  classe Aluno herda Pessoa { ... }"
+
+        isto.topicos["construtor"] = "# construtor\n\nMétodo especial chamado ao instanciar uma classe."
+
+        isto.topicos["isto"] = "# isto\n\nReferência à instância atual dentro de um método ou construtor de classe."
+
+        isto.topicos["super"] = "# super\n\nReferência à superclasse para chamar construtor ou métodos herdados."
+
+        isto.topicos["tente"] = "# tente / pegue / finalmente\n\nTratamento de exceções.\n\nSintaxe:\n  tente {\n      falhar \"erro\"\n  } pegue (e) {\n      escreva(e.mensagem)\n  } finalmente {\n      // sempre executa\n  }"
+        isto.topicos["pegue"] = isto.topicos["tente"]
+        isto.topicos["finalmente"] = isto.topicos["tente"]
+
+        isto.topicos["sustar"] = "# sustar\n\nInterrompe imediatamente o laço ou bloco `escolha` atual."
+
+        isto.topicos["continua"] = "# continua\n\nAvança imediatamente para a próxima iteração do laço atual."
+
+        isto.topicos["escolha"] = "# escolha / caso / padrao\n\nSeleção múltipla de ramos por valor.\n\nSintaxe:\n  escolha x {\n      caso 1:\n          escreva(\"um\")\n      padrao:\n          escreva(\"outro\")\n  }"
+        isto.topicos["caso"] = isto.topicos["escolha"]
+        isto.topicos["padrao"] = isto.topicos["escolha"]
+
+        isto.topicos["importar"] = "# importar\n\nImporta módulos locais, módulos nativos ou pacotes da Pacoteca.\n\nSintaxe:\n  var m = importar(\"matematica\")\n  importar tudo como m de \"matematica\"\n  importar { seno } de \"matematica\"\n\nPara instalar pacotes: pacote instalar <nome> (https://pacoteca.net/documentacao#cliente)"
+        isto.topicos["de"] = isto.topicos["importar"]
+        isto.topicos["como"] = isto.topicos["importar"]
+
+        isto.topicos["verdadeiro"] = "# verdadeiro / falso\n\nValores literais do tipo lógico (booleano)."
+        isto.topicos["falso"] = isto.topicos["verdadeiro"]
+
+        isto.topicos["nulo"] = "# nulo\n\nRepresenta ausência de valor."
+
+        isto.topicos["ajuda"] = "# ajuda([topico])\n\nExibe documentação sobre tópicos da linguagem, módulos, funções, variáveis ou literais.\n\nSintaxe:\n  ajuda()          // entra no modo de ajuda interativo no LAIR\n  ajuda(para)      // ajuda sobre a palavra-chave 'para'\n  ajuda(\"escreva\") // ajuda sobre a função 'escreva'\n  ajuda(m)         // lista os símbolos e documentação de um módulo"
+
+        // Documentação por tipo (usada em ajuda(variavel) e ajuda(literal)).
+        isto.topicos["tipo:numero"] = "## Tipo: número\n\nOperações: +, -, *, /, %, **, ==, !=, <, <=, >, >=\nConversões: inteiro(x), texto(x), numero(x)"
+        isto.topicos["tipo:texto"] = "## Tipo: texto\n\nMétodos comuns:\n  tamanho(), maiusculo(), minusculo(), aparar(), apararInicio(), apararFim(),\n  inclui(sub), encontrar(sub, inicio), substituir(de, para), dividir(sep),\n  subtexto(inicio, fim), fatiar(inicio, fim), inverter()"
+        isto.topicos["tipo:logico"] = "## Tipo: lógico\n\nValores: verdadeiro, falso\nOperadores: e, ou, nao, ==, !="
+        isto.topicos["tipo:vetor"] = "## Tipo: vetor\n\nMétodos comuns:\n  tamanho(), adicionar(elem), removerUltimo(), removerPrimeiro(),\n  fatiar(inicio, fim), inverter(), ordenar(), juntar(sep), inclui(elem),\n  mapear(fn), filtrarPor(fn), paraCada(fn), encontrar(fn), concatenar(outro)"
+        isto.topicos["tipo:dicionario"] = "## Tipo: dicionário\n\nMétodos comuns:\n  tamanho(), chaves(), valores(), contem(chave), remover(chave)"
+        isto.topicos["tipo:nulo"] = "## Tipo: nulo\n\nRepresenta ausência de valor."
+    }
+
+    buscarTopico(nome: texto): texto {
+        var chave: texto = isto.normalizar(nome)
+        se isto.topicos.contem(chave) {
+            var doc: texto = isto.topicos[chave]
+            retorna doc
+        }
+        retorna ""
+    }
+
+    ehPalavraReservada(nome: texto): lógico {
+        var chave: texto = isto.normalizar(nome)
+        retorna isto.palavrasReservadas.inclui(chave)
+    }
+
+    ajudaPalavraReservadaGenerica(nome: texto): texto {
+        retorna "# " + nome + "\n\n'" + nome + "' é uma palavra reservada da linguagem Delégua.\n\nUse ajuda() sem argumentos para entrar no modo interativo e digite 'topicos' para ver os tópicos documentados."
+    }
+
+    mensagemBoasVindas(): texto {
+        var s: texto = "═══════════════════════════════════════════════════════════════\n"
+        s = s + "Bem-vindo ao sistema de ajuda de Delégua!\n"
+        s = s + "═══════════════════════════════════════════════════════════════\n\n"
+        s = s + "Este é um utilitário de ajuda interativo.\n"
+        s = s + "Digite o nome de qualquer função, palavra-chave, variável ou módulo\n"
+        s = s + "para obter ajuda sobre esse item.\n\n"
+        s = s + "Comandos disponíveis:\n"
+        s = s + "  topicos  - Lista todos os tópicos disponíveis\n"
+        s = s + "  sair     - Sai do modo de ajuda\n"
+        s = s + "  <Enter>  - Exibe esta mensagem novamente\n\n"
+        s = s + "Exemplo: digite \"escreva\" para ver a ajuda sobre a função escreva()"
+        retorna s
+    }
+
+    listarTopicos(): texto {
+        var s: texto = "Tópicos de Ajuda Disponíveis:\n\n"
+        s = s + "Entrada/Saída:\n  escreva, leia, ajuda\n\n"
+        s = s + "Conversão de Tipos:\n  numero, inteiro, real, texto\n\n"
+        s = s + "Aleatoriedade:\n  aleatorio, aleatorioEntre\n\n"
+        s = s + "Funções de Vetor:\n  mapear, filtrarPor, ordenar, paraCada, tamanho, todosEmCondicao, encontrar, clonar, tupla\n\n"
+        s = s + "Palavras-Chave:\n  var, const, se, senao, para, enquanto, fazer, funcao, retorna, classe, herda, construtor, isto, super, tente, pegue, finalmente, sustar, continua, escolha, caso, padrao, importar, verdadeiro, falso, nulo\n\n"
+        s = s + "Digite o nome de qualquer tópico para ver mais informações."
+        retorna s
+    }
+
+    // Extrai o valor de um campo string simples ("chave": "valor") de um trecho JSONC.
+    extrairCampoTextoJson(trecho: texto, chave: texto): texto {
+        var chaveAspas: texto = "\"" + chave + "\""
+        var pos: inteiro = trecho.encontrar(chaveAspas, 0)
+        se pos < 0 { retorna "" }
+        var doisPontos: inteiro = trecho.encontrar(":", pos + chaveAspas.tamanho())
+        se doisPontos < 0 { retorna "" }
+        var abre: inteiro = trecho.encontrar("\"", doisPontos + 1)
+        se abre < 0 { retorna "" }
+        var i: inteiro = abre + 1
+        var tam: inteiro = trecho.tamanho()
+        var escapado: lógico = falso
+        enquanto i < tam {
+            var c: texto = trecho.subtexto(i, i + 1)
+            se escapado {
+                escapado = falso
+            } senao se c == "\\" {
+                escapado = verdadeiro
+            } senao se c == "\"" {
+                retorna trecho.subtexto(abre + 1, i)
+            }
+            i = i + 1
+        }
+        retorna ""
+    }
+
+    // Procura pacoteca.jsonc subindo a partir do caminho do módulo (suporta lib/<alvo>/<dll> e fontes/...).
+    encontrarManifestoModulo(caminhoModulo: texto): texto {
+        se caminhoModulo == "" { retorna "" }
+        var dir: texto = arquivos.diretorioPai(caminhoModulo)
+        var limite: inteiro = 6
+        enquanto dir != "" e limite > 0 {
+            var candidato: texto = arquivos.juntarCaminhos(dir, "pacoteca.jsonc")
+            se arquivos.eArquivo(candidato) {
+                retorna candidato
+            }
+            var pai: texto = arquivos.diretorioPai(dir)
+            se pai == dir { retorna "" }
+            dir = pai
+            limite = limite - 1
+        }
+        retorna ""
+    }
+
+    // Lê mapa nomeSimbolo -> documentacao do bloco "simbolos" de pacoteca.jsonc.
+    extrairDocsSimbolosManifesto(conteudo: texto): dicionário {
+        var docs: dicionário = {}
+        var posSimbolos: inteiro = conteudo.encontrar("\"simbolos\"", 0)
+        se posSimbolos < 0 { retorna docs }
+        var inicioColchete: inteiro = conteudo.encontrar("[", posSimbolos)
+        se inicioColchete < 0 { retorna docs }
+        var i: inteiro = inicioColchete + 1
+        var tam: inteiro = conteudo.tamanho()
+        var profundidade: inteiro = 0
+        var inicioObj: inteiro = -1
+        var emTexto: lógico = falso
+        var escapado: lógico = falso
+        enquanto i < tam {
+            var c: texto = conteudo.subtexto(i, i + 1)
+            se emTexto {
+                se escapado {
+                    escapado = falso
+                } senao se c == "\\" {
+                    escapado = verdadeiro
+                } senao se c == "\"" {
+                    emTexto = falso
+                }
+            } senao {
+                se c == "\"" {
+                    emTexto = verdadeiro
+                } senao se c == "]" e profundidade == 0 {
+                    sustar
+                } senao se c == "{" {
+                    se profundidade == 0 { inicioObj = i }
+                    profundidade = profundidade + 1
+                } senao se c == "}" {
+                    profundidade = profundidade - 1
+                    se profundidade == 0 e inicioObj >= 0 {
+                        var objTexto: texto = conteudo.subtexto(inicioObj, i + 1)
+                        var nomeSim: texto = isto.extrairCampoTextoJson(objTexto, "nome")
+                        var docSim: texto = isto.extrairCampoTextoJson(objTexto, "documentacao")
+                        var tipoRet: texto = isto.extrairCampoTextoJson(objTexto, "tipoRetorno")
+                        se nomeSim != "" {
+                            var resumo: texto = ""
+                            se tipoRet != "" { resumo = "-> " + tipoRet }
+                            se docSim != "" {
+                                se resumo != "" { resumo = resumo + " — " + docSim } senao { resumo = docSim }
+                            }
+                            docs[nomeSim] = resumo
+                        }
+                        inicioObj = -1
+                    }
+                }
+            }
+            i = i + 1
+        }
+        retorna docs
+    }
+
+    // Formata ajuda detalhada de um módulo (nativo, Pacoteca DLL ou arquivo .delegua).
+    formatarAjudaModulo(caminhoModulo: texto, nomesMembros: texto[]): texto {
+        var manifesto: texto = isto.encontrarManifestoModulo(caminhoModulo)
+        var nomePacote: texto = ""
+        var versaoPacote: texto = ""
+        var descricaoPacote: texto = ""
+        var docsSimbolos: dicionário = {}
+        se manifesto != "" {
+            var conteudo: texto = arquivos.lerTexto(manifesto)
+            nomePacote = isto.extrairCampoTextoJson(conteudo, "nome")
+            versaoPacote = isto.extrairCampoTextoJson(conteudo, "versao")
+            descricaoPacote = isto.extrairCampoTextoJson(conteudo, "descricao")
+            docsSimbolos = isto.extrairDocsSimbolosManifesto(conteudo)
+        }
+
+        var titulo: texto = nomePacote
+        se titulo == "" { titulo = caminhoModulo }
+        var s: texto = "# Módulo: " + titulo
+        se versaoPacote != "" { s = s + " (" + versaoPacote + ")" }
+        s = s + "\n"
+        se descricaoPacote != "" {
+            s = s + "\n" + descricaoPacote + "\n"
+        }
+        s = s + "\nOrigem: " + caminhoModulo + "\n"
+        s = s + "\nSímbolos disponíveis (" + texto(nomesMembros.tamanho()) + "):\n"
+
+        var i: inteiro = 0
+        enquanto i < nomesMembros.tamanho() {
+            var membro: texto = nomesMembros[i]
+            se docsSimbolos.contem(membro) {
+                var docMembro: texto = docsSimbolos[membro]
+                se docMembro != "" {
+                    s = s + "  - " + membro + " " + docMembro + "\n"
+                } senao {
+                    s = s + "  - " + membro + "\n"
+                }
+            } senao {
+                s = s + "  - " + membro + "\n"
+            }
+            i = i + 1
+        }
+        retorna s
+    }
+
+    // Formata ajuda para um símbolo específico dentro de um módulo (ex.: ajuda(m.seno)).
+    formatarAjudaMembroModulo(caminhoModulo: texto, nomeMembro: texto): texto {
+        var manifesto: texto = isto.encontrarManifestoModulo(caminhoModulo)
+        var nomePacote: texto = caminhoModulo
+        var docSimbolo: texto = ""
+        se manifesto != "" {
+            var conteudo: texto = arquivos.lerTexto(manifesto)
+            var nomeLido: texto = isto.extrairCampoTextoJson(conteudo, "nome")
+            se nomeLido != "" { nomePacote = nomeLido }
+            var docsSimbolos: dicionário = isto.extrairDocsSimbolosManifesto(conteudo)
+            se docsSimbolos.contem(nomeMembro) {
+                docSimbolo = docsSimbolos[nomeMembro]
+            }
+        }
+        var s: texto = "# " + nomePacote + "." + nomeMembro + "\n\n"
+        se docSimbolo != "" {
+            s = s + docSimbolo + "\n"
+        } senao {
+            s = s + "Símbolo exportado pelo módulo '" + nomePacote + "'."
+        }
+        retorna s
+    }
+}

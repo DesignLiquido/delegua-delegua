@@ -60,12 +60,18 @@ funcao executarCodigo(interpretador: Interpretador, codigoFonte: texto, nomeOrig
         var resultado: qualquer = interpretador.interpretar(retornoAvaliadorSintatico.declaracoes)
         se exibirResultado e resultado != nulo {
             var valorResultado: dicionário = resultado
-            se interpretador.tipoDe(valorResultado) != "nulo" {
-                escreva(interpretador.paraTextoExibicao(valorResultado))
+            var tipoRes: texto = interpretador.tipoDe(valorResultado)
+            se tipoRes != "nulo" {
+                escreva(interpretador.sistemaAjuda.colorirValor(tipoRes, interpretador.paraTextoExibicao(valorResultado)))
             }
         }
     } pegue (erroExecucao) {
-        informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, 0, erroExecucao.mensagem)
+        se interpretador.sistemaAjuda.usarCores {
+            var msgErro: texto = formatarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, 0, erroExecucao.mensagem, "")
+            proc.escreverErro("\x1b[1;31m" + msgErro + "\x1b[0m")
+        } senao {
+            informarErro("E_EXECUCAO", interpretador.arquivoAtual, interpretador.linhaAtual, 0, erroExecucao.mensagem)
+        }
         retorna falso
     }
 
@@ -120,23 +126,60 @@ funcao contarSaldoChaves(codigo: texto): inteiro {
     retorna saldo
 }
 
+funcao executarModoAjuda(interpretador: Interpretador, interativo: lógico) {
+    escreva(interpretador.sistemaAjuda.realcarAjuda(interpretador.sistemaAjuda.mensagemBoasVindas()))
+    enquanto verdadeiro {
+        se interativo {
+            proc.escreverSemQuebra(interpretador.sistemaAjuda.ansi("1;33", "ajuda> "))
+        }
+        var linha: texto = leia()
+        se linha == nulo {
+            se interativo { escreva("") }
+            sustar
+        }
+        var entrada: texto = linha.aparar()
+        se entrada == "" {
+            escreva(interpretador.sistemaAjuda.realcarAjuda(interpretador.sistemaAjuda.mensagemBoasVindas()))
+            continua
+        }
+        var norm: texto = interpretador.sistemaAjuda.normalizar(entrada)
+        se norm == "sair" {
+            escreva(interpretador.sistemaAjuda.ansi("90", "Saindo do modo de ajuda."))
+            sustar
+        }
+        se norm == "topicos" {
+            escreva(interpretador.sistemaAjuda.realcarAjuda(interpretador.sistemaAjuda.listarTopicos()))
+            continua
+        }
+        var doc: texto = interpretador.obterAjudaPorNome(entrada)
+        se doc != "" {
+            escreva(interpretador.sistemaAjuda.realcarAjuda(doc))
+        } senao {
+            escreva(interpretador.sistemaAjuda.ansi("33", "Nenhuma documentação encontrada para '" + entrada + "'. Digite 'topicos' para listar os tópicos disponíveis."))
+        }
+    }
+}
+
 funcao executarLair(versao: texto) {
     var interativo: lógico = proc.ehTerminal(0)
-    se interativo {
-        escreva("deldel " + versao + " — LAIR (Laço de Avaliação, Impressão e Repetição)")
-        escreva("Digite 'sair' ou pressione Ctrl+D/Ctrl+C para encerrar.")
-    }
-
     var interpretador: Interpretador = Interpretador()
     interpretador.definirArquivoPrincipal("<lair>")
+    se interativo e proc.ehTerminal(1) {
+        interpretador.sistemaAjuda.usarCores = verdadeiro
+    }
+    se interativo {
+        escreva(interpretador.sistemaAjuda.ansi("1;36", "deldel " + versao + " — LAIR (Laço de Avaliação, Impressão e Repetição)"))
+        escreva(interpretador.sistemaAjuda.ansi("90", "Digite 'ajuda()' para ajuda interativa ou 'sair' (Ctrl+D/Ctrl+C) para encerrar."))
+    }
+
     var acumulado: texto = ""
 
     enquanto verdadeiro {
         se interativo {
             se acumulado == "" {
-                proc.escreverSemQuebra("delégua> ")
+                proc.escreverSemQuebra(interpretador.sistemaAjuda.ansi("1;36", "delégua> "))
             } senao {
-                proc.escreverSemQuebra("....> ")
+                proc.escreverSemQuebra(interpretador.sistemaAjuda.ansi("90", "....> "))
             }
         }
 
@@ -169,12 +212,16 @@ funcao executarLair(versao: texto) {
         }
 
         executarCodigo(interpretador, acumulado, "<lair>", verdadeiro)
+        se interpretador.modoAjudaPendente {
+            interpretador.modoAjudaPendente = falso
+            executarModoAjuda(interpretador, interativo)
+        }
         acumulado = ""
     }
 }
 
 // A mesma do pacoteca.jsonc.
-var VERSAO: texto = "0.1.2"
+var VERSAO: texto = "0.1.3"
 
 var caminhoArquivoFonte: texto = arg.argumento(0)
 se caminhoArquivoFonte == "--versao" ou caminhoArquivoFonte == "--version" ou caminhoArquivoFonte == "-v" {

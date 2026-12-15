@@ -3,6 +3,7 @@ importar { PilhaEscoposExecucao } de "./pilha-escopos-execucao.delegua"
 importar { ValorFuncao } de "./valor-funcao.delegua"
 importar { ValorVetor, ValorDicionario, ValorModulo, ContadorIdentificadores, ValorClasse, ValorObjeto } de "./valores.delegua"
 importar { ModulosNativos } de "./modulos-nativos.delegua"
+importar { SistemaAjuda } de "./ajuda.delegua"
 importar { TextoUtf8 } de "./texto-utf8.delegua"
 importar { Construto } de "../construtos/construto.delegua"
 importar { Declaracao } de "../declaracoes/declaracao.delegua"
@@ -33,6 +34,8 @@ classe Interpretador {
     linhaAtual: número
     contador: ContadorIdentificadores
     nativos: ModulosNativos
+    sistemaAjuda: SistemaAjuda
+    modoAjudaPendente: lógico
     utf8: TextoUtf8
     escopoNativas: EspacoMemoria
     // Arquivo em execução (para mensagens) e seu diretório (base de `importar`).
@@ -53,6 +56,8 @@ classe Interpretador {
         isto.linhaAtual = 0
         isto.contador = ContadorIdentificadores()
         isto.nativos = ModulosNativos(isto.contador)
+        isto.sistemaAjuda = SistemaAjuda()
+        isto.modoAjudaPendente = falso
         isto.arquivoAtual = ""
         isto.diretorioAtual = arquivos.diretorioAtual()
         isto.modulos = {}
@@ -1339,6 +1344,142 @@ classe Interpretador {
         retorna naoAchado
     }
 
+    formatarAjudaValor(nomeExibicao: texto, valor: dicionário): texto {
+        var t: texto = isto.tipoDe(valor)
+        se t == "modulo" {
+            var conteudoMod: ValorModulo = isto.comoModulo(valor)
+            var membros: texto[] = conteudoMod.escopo.valores.chaves()
+            retorna isto.sistemaAjuda.formatarAjudaModulo(isto.caminhoExibicao(conteudoMod.caminho), membros)
+        }
+        se t == "funcao" {
+            var fnVal: ValorFuncao = valor["valor"]
+            var params: texto = ""
+            var i: inteiro = 0
+            enquanto i < fnVal.parametros.tamanho() {
+                se i > 0 { params = params + ", " }
+                params = params + fnVal.parametros[i]
+                i = i + 1
+            }
+            var cabecalho: texto = nomeExibicao
+            se cabecalho == "" { cabecalho = "<funcao>" }
+            retorna "# " + cabecalho + "(" + params + ")\n\nFunção definida pelo usuário.\n\nNúmero de parâmetros: " + texto(fnVal.parametros.tamanho())
+        }
+        se t == "classe" {
+            var clsVal: ValorClasse = isto.comoClasse(valor)
+            var s: texto = "# classe " + clsVal.nome + "\n"
+            se isto.tipoDe(clsVal.superclasse) == "classe" {
+                s = s + "Herda de: " + isto.comoClasse(clsVal.superclasse).nome + "\n"
+            }
+            se clsVal.nomesMetodos.tamanho() > 0 {
+                s = s + "\nMétodos:\n"
+                var j: inteiro = 0
+                enquanto j < clsVal.nomesMetodos.tamanho() {
+                    s = s + "  - " + clsVal.nomesMetodos[j] + "()\n"
+                    j = j + 1
+                }
+            }
+            retorna s
+        }
+        se t == "nativa" {
+            var nomeNat: texto = valor["valor"]
+            var docNat: texto = isto.sistemaAjuda.buscarTopico(nomeNat)
+            se docNat != "" { retorna docNat }
+            retorna "# " + nomeNat + "\n\nFunção nativa do ambiente."
+        }
+        var tipoExib: texto = t
+        se t == "numero" { tipoExib = "número" }
+        senao se t == "logico" { tipoExib = "lógico" }
+        senao se t == "dicionario" { tipoExib = "dicionário" }
+        var valorFmt: texto = isto.paraTextoExibicao(valor)
+        se t == "texto" { valorFmt = "\"" + valorFmt + "\"" }
+        var ajudaTipo: texto = isto.sistemaAjuda.buscarTopico("tipo:" + t)
+        var tituloVal: texto = nomeExibicao
+        se tituloVal == "" { tituloVal = "Literal: " + valorFmt }
+        var res: texto = "# " + tituloVal + "\n\nTipo: " + tipoExib + "\nValor: " + valorFmt
+        se ajudaTipo != "" { res = res + "\n\n---\n\n" + ajudaTipo }
+        retorna res
+    }
+
+    obterAjudaPorNome(nomeTopico: texto): texto {
+        var limpo: texto = nomeTopico.aparar()
+        se limpo == "" { retorna "" }
+        // Primeiro verifica se é uma variável/módulo/função definida pelo usuário no escopo.
+        se isto.pilha.existe(limpo) {
+            var valEscopo: dicionário = isto.pilha.obterValorVariavel(limpo)
+            var tEscopo: texto = isto.tipoDe(valEscopo)
+            se tEscopo != "nativa" {
+                retorna isto.formatarAjudaValor(limpo, valEscopo)
+            }
+        }
+        var docTopico: texto = isto.sistemaAjuda.buscarTopico(limpo)
+        se docTopico != "" { retorna docTopico }
+        se isto.pilha.existe(limpo) {
+            var valNat: dicionário = isto.pilha.obterValorVariavel(limpo)
+            retorna isto.formatarAjudaValor(limpo, valNat)
+        }
+        se isto.sistemaAjuda.ehPalavraReservada(limpo) {
+            retorna isto.sistemaAjuda.ajudaPalavraReservadaGenerica(limpo)
+        }
+        retorna ""
+    }
+
+    executarComandoAjuda(declaracao: Declaracao): qualquer {
+        se declaracao.ajudaTopico == "" e declaracao.ajudaElemento == nulo {
+            se isto.arquivoAtual == "<lair>" {
+                isto.modoAjudaPendente = verdadeiro
+                retorna nulo
+            }
+            escreva(isto.sistemaAjuda.realcarAjuda(isto.sistemaAjuda.mensagemBoasVindas()))
+            retorna nulo
+        }
+        se declaracao.ajudaTopico != "" {
+            var docPalavra: texto = isto.obterAjudaPorNome(declaracao.ajudaTopico)
+            se docPalavra != "" {
+                escreva(isto.sistemaAjuda.realcarAjuda(docPalavra))
+            } senao {
+                escreva("Nenhuma documentação encontrada para '" + declaracao.ajudaTopico + "'.")
+            }
+            retorna nulo
+        }
+        var elem: Construto = declaracao.ajudaElemento
+        se elem.noh == "Literal" {
+            se elem.tipoLiteral == "texto" {
+                var docTexto: texto = isto.obterAjudaPorNome(elem.literalTexto)
+                se docTexto != "" {
+                    escreva(isto.sistemaAjuda.realcarAjuda(docTexto))
+                    retorna nulo
+                }
+            }
+            var valLit: dicionário = isto.avaliar(elem)
+            escreva(isto.sistemaAjuda.realcarAjuda(isto.formatarAjudaValor("", valLit)))
+            retorna nulo
+        }
+        se elem.noh == "Variavel" {
+            var nomeVar: texto = elem.simbolo.lexema
+            var docVar: texto = isto.obterAjudaPorNome(nomeVar)
+            se docVar != "" {
+                escreva(isto.sistemaAjuda.realcarAjuda(docVar))
+            } senao {
+                escreva("Nenhuma documentação encontrada para '" + nomeVar + "'.")
+            }
+            retorna nulo
+        }
+        se elem.noh == "AcessoMembro" {
+            var objVal: dicionário = isto.avaliar(elem.objetoAcessado)
+            se isto.tipoDe(objVal) == "modulo" {
+                var modCont: ValorModulo = isto.comoModulo(objVal)
+                var nomeProp: texto = elem.nomeMembro
+                se modCont.contem(nomeProp) {
+                    escreva(isto.sistemaAjuda.realcarAjuda(isto.sistemaAjuda.formatarAjudaMembroModulo(isto.caminhoExibicao(modCont.caminho), nomeProp)))
+                    retorna nulo
+                }
+            }
+        }
+        var valExpr: dicionário = isto.avaliar(elem)
+        escreva(isto.sistemaAjuda.realcarAjuda(isto.formatarAjudaValor("", valExpr)))
+        retorna nulo
+    }
+
     // asserção condicao [, mensagem]
     executarComandoAssercao(declaracao: Declaracao): qualquer {
         se isto.eVerdadeiro(isto.avaliar(declaracao.condicaoSe)) { retorna nulo }
@@ -2452,6 +2593,7 @@ classe Interpretador {
         se t == "DeclaracaoInterface" { retorna isto.executarDeclaracaoInterface(declaracao) }
         se t == "DeclaracaoExtensao" { retorna isto.executarDeclaracaoExtensao(declaracao) }
         se t == "ComandoAssercao" { retorna isto.executarComandoAssercao(declaracao) }
+        se t == "ComandoAjuda" { retorna isto.executarComandoAjuda(declaracao) }
         se t == "ComandoTente" { retorna isto.executarComandoTente(declaracao) }
         se t == "ComandoEscolha" { retorna isto.executarComandoEscolha(declaracao) }
         se t == "ComandoFazer" { retorna isto.executarComandoFazer(declaracao) }
